@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>M4 GAMES</title>
+<meta name="description" content="M4 GAMES: a premium game library preparing for launch.">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<!-- Shared mascot symbol: used in header, footer, loader. Same artwork as assets/logo-icon.svg -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="m4" viewBox="0 0 120 100"><path d="M14 62C10 40 28 28 44 30L40 12 58 26 70 6 78 28 98 18 92 40C108 46 112 66 98 80 86 92 38 94 24 82 18 76 15 70 14 62Z" fill="#0a0a0c" stroke="#8a8f98" stroke-width="4" stroke-linejoin="round"/><ellipse cx="45" cy="60" rx="6" ry="9" fill="#fff"/><ellipse cx="72" cy="58" rx="7" ry="10" fill="#fff"/></symbol></svg>
+
+<div id="loader"><svg class="mascot"><use href="#m4"/></svg><b>M4 GAMES</b></div>
+
+<header class="bar glass">
+  <button class="ic" id="menuBtn" aria-label="Open menu">☰</button>
+  <a href="#/" class="brand"><svg class="mascot"><use href="#m4"/></svg><b>M4 GAMES</b></a>
+  <div class="search">
+    <input id="q" type="search" placeholder="Search games, genres, tags" autocomplete="off" aria-label="Search">
+    <button class="ic sm" id="qClear" aria-label="Clear search" hidden>✕</button>
+    <div id="sugg" class="glass" hidden></div>
+  </div>
+  <nav id="nav">
+    <a href="#/">Home</a><a href="#/list/new">New Releases</a><a href="#/list/trending">Trending</a><a href="#/list/top">Top Rated</a><a href="#/list/multi">Multiplayer</a><a href="#/cats">Categories</a><a href="#/random">Random Game</a>
+  </nav>
+  <div class="tools">
+    <button class="ic" id="themeBtn" aria-label="Switch theme"></button>
+    <select id="lang" aria-label="Language"><option>English</option><option>Español</option><option>हिन्दी</option><option>Français</option><option>Deutsch</option><option>Português</option></select>
+    <a class="ic" href="#/list/favs" aria-label="Favorites">♥<span id="favCount">0</span></a>
+    <a class="ic" href="#/profile" aria-label="Profile" id="avatarBtn"></a>
+  </div>
+</header>
+
+<div class="shell">
+  <aside id="side" class="glass"></aside>
+  <div id="scrim"></div>
+  <main id="view" tabindex="-1"></main>
+</div>
+
+<footer class="glass">
+  <div class="fgrid">
+    <div><a href="#/" class="brand"><svg class="mascot"><use href="#m4"/></svg><b>M4 GAMES</b></a><p>A game library preparing for launch. Everything here is a frontend demo.</p></div>
+    <div><h4>Company</h4><a href="#/page/about">About Us</a><a href="#/page/contact">Contact</a><a href="#/submit">Submit a Game</a><a href="#/page/faq">FAQ</a></div>
+    <div><h4>Popular categories</h4><a href="#/cat/Action">Action</a><a href="#/cat/Puzzle">Puzzle</a><a href="#/cat/RPG">RPG</a><a href="#/cat/Strategy">Strategy</a></div>
+    <div><h4>Legal</h4><a href="#/page/privacy">Privacy Policy</a><a href="#/page/terms">Terms of Service</a><a href="#/page/safe">Safe Gaming Guidelines</a></div>
+  </div>
+  <div class="fbase"><span>© 2026 M4 GAMES. All rights reserved.</span><button class="btn" id="toTop">Back to top</button></div>
+</footer>
+
+<div id="modal" hidden></div>
+<div id="toasts" aria-live="polite"></div>
+<script src="app.js"></script>
+</body>
+</html>
