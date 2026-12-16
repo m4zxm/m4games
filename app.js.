@@ -1,180 +1,1218 @@
-'use strict';
-/* M4 GAMES frontend prototype. All data is demo data stored in localStorage.
-   Backend hooks for later: store.load/save (accounts, profiles), GAMES (game API),
-   reviews/leaderboard/submissions (server endpoints), launch() (game hosting). */
-const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
-const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const fmt = n => n >= 1000 ? (n / 1000).toFixed(1) + 'K' : n;
+/**
+ * M4 GAMES — Interactive Gaming Platform Controller
+ * Pure Vanilla JS • Zero External Dependencies • Pre-Launch Showcase Edition
+ */
 
-/* ---------- Storage ---------- */
-const store = {
-  d: { theme: 'dark', fav: [], recent: [], hist: [], name: 'Player', av: 0, xp: 0, cats: [], pages: [], reviews: {}, subs: [], lang: 'English' },
-  load() { try { Object.assign(this.d, JSON.parse(localStorage.getItem('m4') || '{}')); } catch (e) { } },
-  save() { try { localStorage.setItem('m4', JSON.stringify(this.d)); } catch (e) { } }
-};
-store.load();
-const S = store.d;
+(() => {
+  'use strict';
 
-/* ---------- Demo data (fictional games) ---------- */
-const CATS = ['Action', 'Adventure', 'Arcade', 'Battle Royale', 'Board & Card', 'Car & Racing', 'Casual', 'Clicker & Idle', 'Co-op', 'Driving', 'Educational', 'Escape', 'Fighting', 'FPS / Shooter', 'Horror', 'IO Games', 'Multiplayer', 'Music & Rhythm', 'Platformer', 'Puzzle', 'Retro / Pixel Art', 'RPG', 'Simulation', 'Sports', 'Strategy', 'Tower Defense', '2-Player'];
-const RAW = [ // title, category, tags, flags (N new, H hot, T top, M mobile, 2 two-player, P multiplayer), rating, plays
-  ['Lumen Drift', 'Car & Racing', 'racing,neon,time-trial', 'NHM', 4.6, 18400], ['Hollow Bastion', 'Tower Defense', 'strategy,waves,defense', 'HT', 4.7, 22100],
-  ['Pixel Reverie', 'Retro / Pixel Art', 'retro,exploration,chiptune', 'TM', 4.5, 9800], ['Ash Circuit', 'Action', 'combat,roguelike,fast', 'H', 4.4, 15300],
-  ['Quiet Orbit', 'Puzzle', 'physics,calm,logic', 'TM', 4.8, 26700], ['Vector Siege', 'FPS / Shooter', 'arena,tactical,squad', 'PH', 4.3, 31200],
-  ['Nimbus Keep', 'RPG', 'fantasy,story,quests', 'N', 4.6, 7200], ['Tidebreak', 'Battle Royale', 'survival,squad,island', 'PN', 4.2, 12900],
-  ['Cobalt Rhythm', 'Music & Rhythm', 'beats,combo,electronic', 'M', 4.5, 11000], ['Duel Protocol', '2-Player', 'versus,local,quick', '2P', 4.4, 8400],
-  ['Mirage Express', 'Platformer', 'speedrun,precision,desert', 'NM', 4.5, 6100], ['Grid Harbor', 'Simulation', 'city,builder,relaxing', 'T', 4.7, 19800],
-  ['Static Manor', 'Horror', 'atmospheric,mystery,dark', 'H', 4.3, 13500], ['Ember Clicker', 'Clicker & Idle', 'idle,upgrades,casual', 'M', 4.1, 20400],
-  ['Kingmaker Gambit', 'Board & Card', 'cards,tactics,duel', '2P', 4.6, 9100], ['Skyline Ascent', 'Adventure', 'climbing,exploration,scenic', 'NT', 4.7, 8800]
-];
-/* Original generated thumbnails (inline SVG, no external images) */
-function art(i, w = 640, h = 360) {
-  const a = (i * 53) % 360, g1 = 30 + (i * 7) % 25, g2 = 8 + (i * 5) % 14;
-  let sh = '';
-  for (let k = 0; k < 6; k++) { const x = (i * 37 + k * 113) % w, y = (i * 29 + k * 71) % h, r = 30 + (k * 23 + i * 11) % 90; sh += k % 2 ? `<circle cx="${x}" cy="${y}" r="${r}" fill="none" stroke="rgba(255,255,255,.${2 + k})" stroke-width="2"/>` : `<rect x="${x - r / 2}" y="${y - r / 2}" width="${r}" height="${r}" rx="${r / 5}" fill="rgba(255,255,255,.0${3 + k})" transform="rotate(${a + k * 20} ${x} ${y})"/>`; }
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="hsl(${215 + i % 3 * 8},8%,${g1}%)"/><stop offset="1" stop-color="hsl(220,10%,${g2}%)"/></linearGradient></defs><rect width="${w}" height="${h}" fill="url(#g)"/>${sh}</svg>`;
-  return 'data:image/svg+xml,' + encodeURIComponent(svg);
-}
-const GAMES = RAW.map((r, i) => {
-  const tags = r[2].split(','), f = r[3], badges = [];
-  if (f.includes('N')) badges.push('NEW'); if (f.includes('H')) badges.push('HOT'); if (f.includes('T')) badges.push('TOP'); if (f.includes('M')) badges.push('MOBILE'); if (f.includes('2')) badges.push('2P');
-  return { id: i, t: r[0], cat: r[1], tags, badges, r: r[4], p: r[5], mp: f.includes('P') || f.includes('2'), mob: f.includes('M'), isNew: f.includes('N'), img: art(i), date: `2026-0${1 + i % 9}-1${i % 9}`, desc: `${r[0]} is a concept ${r[1].toLowerCase()} game built around ${tags[0]} and ${tags[1]}. It is a placeholder entry while M4 GAMES prepares its first launches.` };
-});
-const g = id => GAMES[+id];
-const LISTS = {
-  new: ['New Releases', () => GAMES.filter(x => x.isNew)], trending: ['Trending Now', () => [...GAMES].sort((a, b) => b.p - a.p)], top: ['Top Rated', () => [...GAMES].sort((a, b) => b.r - a.r)],
-  multi: ['Multiplayer Games', () => GAMES.filter(x => x.mp)], recent: ['Recently Played', () => S.recent.map(g)], continue: ['Continue Playing', () => S.recent.slice(0, 4).map(g)],
-  favs: ['Favorites', () => S.fav.map(g)], rec: ['Recommended For You', () => { const c = S.recent.length ? g(S.recent[0]).cat : null; return [...GAMES].sort((a, b) => (b.cat === c) - (a.cat === c) || b.r - a.r); }]
-};
-const AVATARS = ['◐', '◆', '▲', '●', '■', '✦'];
-const BAD = /\b(fuck|shit|bitch|asshole|cunt)\b/i, SPAM = /(https?:\/\/|www\.)|(.)\2{6,}/i;
+  /* ==========================================================================
+     1. CATEGORIES & CATALOG DATA (EVERY TITLE CLEARLY MARKED COMING SOON)
+     ========================================================================== */
+  const CATEGORIES = [
+    { name: 'Action', icon: '⚡', tagline: 'High-velocity combat' },
+    { name: 'Adventure', icon: '🧭', tagline: 'Uncharted worlds' },
+    { name: 'Arcade', icon: '🕹️', tagline: 'Pure reflex mastery' },
+    { name: 'Board', icon: '♟️', tagline: 'Tactical tabletop' },
+    { name: 'Card', icon: '🃏', tagline: 'Deck-building duels' },
+    { name: 'Clicker', icon: '🖱️', tagline: 'Incremental empires' },
+    { name: 'Driving', icon: '🚘', tagline: 'Precision asphalt' },
+    { name: 'Puzzle', icon: '❖', tagline: 'Spatial logic' },
+    { name: 'Shooting', icon: '⌖', tagline: 'Tactical aim' },
+    { name: 'Simulation', icon: '⚙', tagline: 'Deep systems' },
+    { name: 'Sports', icon: '🏆', tagline: 'Stadium glory' },
+    { name: 'Strategy', icon: '♛', tagline: 'Grand command' },
+    { name: 'Racing', icon: '🏁', tagline: 'Apex speed' },
+    { name: 'Horror', icon: '👁', tagline: 'Atmospheric dread' },
+    { name: 'Survival', icon: '🔥', tagline: 'Endure the wild' },
+    { name: 'RPG', icon: '⚔️', tagline: 'Epic progression' },
+    { name: 'Casual', icon: '✦', tagline: 'Instant sessions' },
+    { name: 'Multiplayer', icon: '◈', tagline: 'Squad arenas' }
+  ];
 
-/* ---------- UI helpers ---------- */
-function toast(m) { const t = document.createElement('div'); t.className = 'toast glass'; t.textContent = m; $('#toasts').append(t); setTimeout(() => t.remove(), 2600); }
-function modal(html) { const m = $('#modal'); m.innerHTML = `<div class="mbox glass" role="dialog" aria-modal="true"><button class="ic sm x" data-close aria-label="Close">✕</button>${html}</div>`; m.hidden = false; $('[data-close]', m).focus(); }
-const closeModal = () => { $('#modal').hidden = true; $('#modal').innerHTML = ''; };
-const gain = n => { S.xp += n; store.save(); };
-const level = () => Math.floor(S.xp / 100) + 1;
-const stars = n => '★'.repeat(Math.round(n)) + '☆'.repeat(5 - Math.round(n));
-const card = (x, rank) => `<article class="card" tabindex="0" data-open="${x.id}"><div class="th"><img loading="lazy" alt="${esc(x.t)} thumbnail" src="${x.img}"><div class="bd">${x.badges.map(b => `<i>${b}</i>`).join('')}</div>${rank != null ? `<span class="rank">#${rank + 1}</span>` : ''}<button class="fav ${S.fav.includes(x.id) ? 'on' : ''}" data-fav="${x.id}" aria-label="Toggle favorite">♥</button></div><h3>${esc(x.t)}</h3><p>${x.cat} • ★ ${x.r} • ${fmt(x.p)} plays</p></article>`;
-const rail = (title, list, ranked, link) => `<h2>${title} <span class="demo">demo data</span>${link ? `<a href="#/list/${link}">See all</a>` : ''}</h2>${list.length ? `<div class="rail">${list.slice(0, 5).map((x, i) => card(x, ranked ? i : null)).join('')}</div>` : '<p class="chip">Nothing here yet. Open or favorite a game to fill this row.</p>'}`;
+  /* High-reliability Unsplash monochrome/cyber/gaming photography */
+  const IMG = {
+    cyber1: 'https://images.unsplash.com/photo-1542751371-adc38448a05e?auto=format&fit=crop&w=900&q=80',
+    cyber2: 'https://images.unsplash.com/photo-1511512578047-dfb367046420?auto=format&fit=crop&w=900&q=80',
+    racing1: 'https://images.unsplash.com/photo-1511919884226-fd3cad34687c?auto=format&fit=crop&w=900&q=80',
+    chess1: 'https://images.unsplash.com/photo-1529699211952-734e80c4d42b?auto=format&fit=crop&w=900&q=80',
+    space1: 'https://images.unsplash.com/photo-1451187580459-43490279c0fa?auto=format&fit=crop&w=900&q=80',
+    controller: 'https://images.unsplash.com/photo-1550745165-9bc0b252726f?auto=format&fit=crop&w=900&q=80',
+    neonDark: 'https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&w=900&q=80',
+    stadium: 'https://images.unsplash.com/photo-1574629810360-7efbbe195018?auto=format&fit=crop&w=900&q=80',
+    cards: 'https://images.unsplash.com/photo-1541278107931-e006523892df?auto=format&fit=crop&w=900&q=80',
+    forest: 'https://images.unsplash.com/photo-1509198397868-475647b2a1e5?auto=format&fit=crop&w=900&q=80',
+    mech: 'https://images.unsplash.com/photo-1535223289827-42f1e9919769?auto=format&fit=crop&w=900&q=80',
+    gridBg: 'https://images.unsplash.com/photo-1526374965328-7f61d4dc18c5?auto=format&fit=crop&w=900&q=80'
+  };
 
-/* ---------- Views ---------- */
-let slide = 0, timer;
-const featured = () => GAMES.filter(x => x.isNew || x.badges.includes('TOP')).slice(0, 4);
-function hero() {
-  const f = featured(), x = f[slide % f.length];
-  return `<section class="hero"><img alt="" src="${art(x.id, 1280, 560)}"><div class="in glass"><div class="chips"><span class="chip">Featured</span><span class="chip">${x.cat}</span>${x.badges.slice(0, 2).map(b => `<span class="chip">${b}</span>`).join('')}</div><h1>${esc(x.t)}</h1><p>${esc(x.desc)}</p><button class="btn pri" data-play="${x.id}">▶ Play Now</button> <button class="btn" data-open="${x.id}">Details</button></div><div class="hnav"><button class="ic" data-slide="-1" aria-label="Previous">‹</button><button class="ic" data-slide="1" aria-label="Next">›</button></div></section>`;
-}
-const V = {
-  home: () => hero() + rail('Recently Played', LISTS.recent[1]().slice(0, 5), 0, 'recent') + rail('Trending Now', LISTS.trending[1](), 1, 'trending') + rail('New Releases', LISTS.new[1](), 0, 'new') + rail('Top Rated', LISTS.top[1](), 0, 'top') + rail('Multiplayer Games', LISTS.multi[1](), 0, 'multi') + rail('Recommended For You', LISTS.rec[1](), 0, 'rec'),
-  list(key, q) {
-    let title, list; const sort = q.get('sort') || 'default';
-    if (key === 'search') { const s = (q.get('q') || '').toLowerCase(); title = `Results for “${esc(q.get('q') || '')}”`; list = GAMES.filter(x => [x.t, x.cat, ...x.tags].join(' ').toLowerCase().includes(s)); }
-    else if (key.startsWith('cat:')) { title = key.slice(4); list = GAMES.filter(x => x.cat === title || (title === 'Multiplayer' && x.mp) || (title === '2-Player' && x.badges.includes('2P'))); }
-    else [title, list] = [LISTS[key][0], LISTS[key][1]()];
-    if (sort === 'rating') list = [...list].sort((a, b) => b.r - a.r); if (sort === 'name') list = [...list].sort((a, b) => a.t.localeCompare(b.t)); if (sort === 'plays') list = [...list].sort((a, b) => b.p - a.p);
-    return `<h2><span>${title}</span><select class="f" id="sort" style="width:auto"><option value="default">Sort: Featured</option><option value="rating">Top rated</option><option value="plays">Most played</option><option value="name">A to Z</option></select></h2>${list.length ? `<div class="rail">${list.map(x => card(x)).join('')}</div>` : '<div class="panel glass">No games found. Try another search or category.</div>'}`;
-  },
-  cats: () => `<h2>Categories</h2><div class="ach">${CATS.map(c => `<a class="glass panel" style="margin:0;padding:14px" href="#/cat/${encodeURIComponent(c)}">${c}<small>${GAMES.filter(x => x.cat === c).length} demo games</small></a>`).join('')}</div>`,
-  game(id) {
-    const x = g(id); if (!x) return V.list('trending', new URLSearchParams());
-    const rv = (S.reviews[id] || []), sim = GAMES.filter(y => y.cat === x.cat && y.id !== x.id).concat(GAMES.filter(y => y.cat !== x.cat)).slice(0, 5);
-    return `<a href="#/" class="chip">‹ Back</a><div class="detail panel"><div><div class="th"><img alt="${esc(x.t)}" src="${art(x.id, 1280, 720)}"></div></div><div><div class="chips">${x.badges.map(b => `<span class="chip">${b}</span>`).join('')}</div><h1>${esc(x.t)}</h1><p style="color:var(--mut);margin:10px 0">${esc(x.desc)}</p><p>${stars(x.r)} ${x.r} <span class="demo">demo rating</span></p><div style="margin:16px 0;display:flex;gap:8px"><button class="btn pri" data-play="${x.id}">▶ Play Now</button><button class="btn" data-fav="${x.id}">${S.fav.includes(x.id) ? '♥ Favorited' : '♡ Favorite'}</button></div><div class="kv"><span>Developer</span><b>M4 Studio (concept)</b><span>Status</span><b>Coming soon</b><span>Genre</span><b>${x.cat}</b><span>Tags</span><b>${x.tags.join(', ')}</b><span>Devices</span><b>${x.mob ? 'Desktop, tablet, mobile' : 'Desktop, tablet'}</b><span>Controls</span><b>${x.mob ? 'Keyboard and mouse, or touch' : 'Keyboard and mouse'}</b><span>Plays</span><b>${fmt(x.p)} <span class="demo">demo</span></b></div></div></div>
-    <h2>Reviews <span class="demo">stored on this device only</span><select class="f" id="rsort" style="width:auto"><option value="new">Newest</option><option value="top">Top liked</option></select></h2><div class="panel glass"><form id="rform" data-id="${x.id}"><div class="stars" id="stars">${[1, 2, 3, 4, 5].map(n => `<button type="button" data-star="${n}" aria-label="${n} stars">★</button>`).join('')}</div><textarea id="rtext" rows="3" maxlength="400" placeholder="Share your thoughts" required></textarea><button class="btn pri" style="justify-self:start">Submit review</button></form><div id="revs">${revs(id, 'new')}</div></div>
-    <h2>Similar games</h2><div class="rail">${sim.map(y => card(y)).join('')}</div>`;
-  },
-  profile() {
-    const lv = level(), pct = S.xp % 100, A = achievements();
-    return `<h1>Player profile <span class="demo">frontend demo</span></h1><div class="panel glass"><div style="display:flex;gap:16px;align-items:center"><div style="width:64px;height:64px">${avatar()}</div><div style="flex:1"><b style="font-size:20px">${esc(S.name)}</b><div style="color:var(--mut)">Level ${lv} • ${S.xp} XP</div><div class="bar2" style="margin-top:8px"><i style="width:${pct}%"></i></div></div></div>
-    <form id="pform" style="margin-top:18px"><label>Display name<input id="pname" maxlength="20" value="${esc(S.name)}"></label><div class="av" id="avs">${AVATARS.map((a, i) => `<button type="button" data-av="${i}" class="${S.av === i ? 'on' : ''}" aria-label="Avatar ${i + 1}">${a}</button>`).join('')}</div><button class="btn pri" style="justify-self:start">Save profile</button></form></div>
-    <h2>Achievements</h2><div class="ach">${A.map(a => `<div class="glass ${a.ok ? '' : 'lock'}"><b>${a.ok ? '🏆' : '🔒'} ${a.n}</b><small>${a.d}</small></div>`).join('')}</div>
-    ${rail('Recently visited', LISTS.recent[1](), 0, 'recent')}${rail('Favorite games', LISTS.favs[1](), 0, 'favs')}`;
-  },
-  leaderboard(id) {
-    const names = ['NovaKite', 'Halcyon', 'GreyFox', 'Quill', 'Mono', 'Ripple', 'Vesper', 'Onyx', 'Lattice', 'Ember'], seed = id === 'all' ? 3 : +id + 5;
-    const rows = names.map((n, i) => ({ n, s: 98000 - i * (3100 + seed * 37), d: `2026-0${1 + (i + seed) % 9}-${10 + (i * 3) % 18}`, a: AVATARS[(i + seed) % 6] }));
-    return `<h1>Leaderboards <span class="demo">DEMO</span></h1><p style="color:var(--mut)">Simulated scores. Real leaderboards need a backend.</p><div class="panel glass"><select class="f" id="lbsel" style="width:auto;margin-bottom:12px"><option value="all">Global</option>${GAMES.map(x => `<option value="${x.id}" ${String(x.id) === String(id) ? 'selected' : ''}>${esc(x.t)}</option>`).join('')}</select><div style="overflow:auto"><table><tr><th>Rank</th><th>Player</th><th>Score</th><th>Date</th></tr>${rows.map((r, i) => `<tr><td>#${i + 1}</td><td>${r.a} ${r.n}</td><td>${r.s.toLocaleString()}</td><td>${r.d}</td></tr>`).join('')}</table></div></div>`;
-  },
-  submit: () => `<h1>Submit a game</h1><p style="color:var(--mut);margin:8px 0">Preview mode: entries are saved on this device only and are not published.</p><div class="panel glass"><form id="sform">${[['title', 'Game title'], ['thumb', 'Thumbnail URL'], ['genre', 'Genre'], ['tags', 'Tags (comma separated)'], ['dev', 'Developer name'], ['url', 'Game URL'], ['controls', 'Controls']].map(([k, l]) => `<label>${l}<input name="${k}" ${k === 'title' || k === 'genre' ? 'required' : ''}></label>`).join('')}<label>Description<textarea name="desc" rows="3"></textarea></label><button class="btn pri" style="justify-self:start">Save preview entry</button></form>${S.subs.length ? `<h2>Your preview entries</h2>${S.subs.map(s => `<div class="rev"><b>${esc(s.title)}</b> • ${esc(s.genre)}</div>`).join('')}` : ''}</div>`,
-  page(k) { const P = { about: ['About M4 GAMES', 'M4 GAMES is a premium game library in preparation. No games are playable yet.'], contact: ['Contact', 'Contact options will appear here when the platform launches.'], faq: ['FAQ', 'Are games playable? Not yet. Are stats real? No, all numbers are labelled demo data. Is my data sent anywhere? No, everything stays in your browser.'], privacy: ['Privacy Policy', 'This prototype collects no personal information. Preferences are saved in your browser only.'], terms: ['Terms of Service', 'Placeholder terms for the prototype. Replace with real terms before launch.'], safe: ['Safe Gaming Guidelines', 'Take regular breaks, play with friends you trust and never share personal details with strangers.'] }[k] || ['Page not found', 'That page does not exist.']; return `<h1>${P[0]}</h1><div class="panel glass"><p>${P[1]}</p></div>`; }
-};
-const revs = (id, sort) => { let r = [...(S.reviews[id] || [])]; if (sort === 'top') r.sort((a, b) => b.likes - a.likes); else r.reverse(); return r.length ? r.map(v => `<div class="rev"><b>${esc(v.name)}</b> ${stars(v.stars)}<p>${esc(v.text)}</p><button class="chip" data-like="${id}:${v.t}">♥ ${v.likes}</button></div>`).join('') : '<p style="color:var(--mut);margin-top:12px">No reviews yet. Be the first.</p>'; };
-const avatar = () => `<span class="avatar glass" style="font-size:24px">${AVATARS[S.av]}</span>`;
-function achievements() { return [{ n: 'First Visit', d: 'Open M4 GAMES', ok: 1 }, { n: 'Genre Explorer', d: 'Browse 5 categories', ok: S.cats.length >= 5 }, { n: 'Collector', d: 'Favorite 3 games', ok: S.fav.length >= 3 }, { n: 'Game Enthusiast', d: 'Open 5 games', ok: S.recent.length >= 5 }, { n: 'Platform Explorer', d: 'Visit 5 different pages', ok: S.pages.length >= 5 }]; }
+  const HERO_SLIDES = [
+    {
+      eyebrow: 'M4 GAMES • OFFICIAL PRE-LAUNCH',
+      title: 'Precision Browser Gaming, Reimagined in Monochrome.',
+      desc: 'Zero downloads. Instant WebGL performance. Explore our inaugural slate of M4 Originals and partner titles currently in final studio polish.',
+      ctaPrimary: 'Explore M4 Originals',
+      actionType: 'nav',
+      actionTarget: 'originals',
+      image: IMG.cyber1
+    },
+    {
+      eyebrow: 'COMING SOON • FLAGSHIP ARENA',
+      title: 'OBSIDIAN PROTOCOL: Tactical 5v5 Extraction',
+      desc: 'Built exclusively by M4 Studios. Outsmart rival squads in brutalist concrete megastructures where sound and shadow decide every round.',
+      ctaPrimary: 'Inspect Game Details',
+      actionType: 'game',
+      actionTarget: 'obsidian-protocol',
+      image: IMG.mech
+    },
+    {
+      eyebrow: 'EARLY ACCESS WISHLIST OPEN',
+      title: 'Reserve Your Gamertag Before Season 0 Launch',
+      desc: 'Create a local founder profile today, bookmark the titles you want first, and get priority alerts when playable builds unlock.',
+      ctaPrimary: 'Open Founder Account',
+      actionType: 'auth',
+      actionTarget: '',
+      image: IMG.space1
+    }
+  ];
 
-/* ---------- Sidebar ---------- */
-function side() {
-  const L = [['', '⌂', 'Home'], ['list/recent', '↺', 'Recently Played'], ['list/favs', '♥', 'Favorites'], ['list/continue', '▶', 'Continue Playing'], ['list/rec', '★', 'Recommended'], ['leaderboard', '🏆', 'Leaderboards'], ['submit', '＋', 'Submit a Game']];
-  $('#side').innerHTML = `<button class="col" id="collapse"><i>⇔</i><span>Collapse</span></button>${L.map(([h, i, l]) => `<a href="#/${h}" data-h="${h}"><i>${i}</i><span>${l}</span></a>`).join('')}<h5>Categories</h5>${CATS.map(c => `<a href="#/cat/${encodeURIComponent(c)}" data-h="cat/${encodeURIComponent(c)}"><i>•</i><span>${c}</span></a>`).join('')}`;
-}
+  const GAMES = [
+    {
+      id: 'obsidian-protocol',
+      title: 'Obsidian Protocol',
+      category: 'Shooting',
+      tags: ['top', 'originals', 'hot', 'multiplayer', 'featured'],
+      popularity: 99,
+      image: IMG.mech,
+      desc: 'High-stakes tactical squad shooter set inside brutalist orbital vaults. Features destructible cover, zero-UI minimalist HUD, and ranked 5v5 extraction.'
+    },
+    {
+      id: 'apex-zero-drift',
+      title: 'Apex Zero: Night Drift',
+      category: 'Racing',
+      tags: ['top', 'featured', 'hot', 'driving'],
+      popularity: 96,
+      image: IMG.racing1,
+      desc: 'Midnight touge and wet-asphalt street racing engineered with realistic weight transfer and custom monochrome aero tuning.'
+    },
+    {
+      id: 'monolith-chess',
+      title: 'Monolith Grandmaster',
+      category: 'Board',
+      tags: ['top', 'originals', 'strategy', 'multiplayer'],
+      popularity: 92,
+      image: IMG.chess1,
+      desc: 'Ultra-clean competitive chess and blitz tournaments with real-time ELO matchmaking and post-match neural analysis.'
+    },
+    {
+      id: 'void-runner-m4',
+      title: 'Void Runner M4',
+      category: 'Action',
+      tags: ['top', 'originals', 'hot', 'new', 'featured'],
+      popularity: 98,
+      image: IMG.cyber1,
+      desc: 'Breakneck cyber-parkour across collapsing megastructures. Chain wall-runs, kinetic dashes, and grapple hooks against global ghost records.'
+    },
+    {
+      id: 'eclipse-syndicate',
+      title: 'Eclipse Syndicate',
+      category: 'Strategy',
+      tags: ['top', 'featured', 'new', 'recommended'],
+      popularity: 90,
+      image: IMG.gridBg,
+      desc: 'Command covert intelligence networks across a shadowy metropolis. Balance resources, hack rival grids, and control every district.'
+    },
+    {
+      id: 'chrome-colosseum',
+      title: 'Chrome Colosseum',
+      category: 'Multiplayer',
+      tags: ['top', 'multiplayer', 'hot', 'action'],
+      popularity: 94,
+      image: IMG.cyber2,
+      desc: 'Fast-paced 16-player arena combat with physics-driven melee weapons and dynamic shrinking stages.'
+    },
+    {
+      id: 'cipher-deck',
+      title: 'Cipher Deck',
+      category: 'Card',
+      tags: ['featured', 'new', 'strategy', 'recommended'],
+      popularity: 88,
+      image: IMG.cards,
+      desc: 'Roguelike tactical card battler where every card alters the arena geometry. Build unstoppable monochrome combos.'
+    },
+    {
+      id: 'nocturne-ward',
+      title: 'Nocturne Ward 09',
+      category: 'Horror',
+      tags: ['featured', 'new', 'adventure'],
+      popularity: 91,
+      image: IMG.forest,
+      desc: 'First-person psychological survival horror. Armed only with a directional acoustic scanner, navigate an abandoned research facility.'
+    },
+    {
+      id: 'vector-circuit',
+      title: 'Vector Circuit',
+      category: 'Arcade',
+      tags: ['originals', 'trending', 'casual', 'new'],
+      popularity: 87,
+      image: IMG.controller,
+      desc: 'Hypnotic retro-futuristic arcade reflex challenge synced to reactive minimalist synth pulses.'
+    },
+    {
+      id: 'ashfall-outpost',
+      title: 'Ashfall Outpost',
+      category: 'Survival',
+      tags: ['trending', 'updated', 'multiplayer', 'popular'],
+      popularity: 93,
+      image: IMG.space1,
+      desc: 'Endure perpetual winter on a desolate exoplanet. Manage thermal generators, fortify shelters, and scavenge ancient relays.'
+    },
+    {
+      id: 'striker-eleven',
+      title: 'Striker Eleven Pro',
+      category: 'Sports',
+      tags: ['trending', 'multiplayer', 'popular'],
+      popularity: 89,
+      image: IMG.stadium,
+      desc: 'Responsive 5v5 street and stadium football with skill-based curved shots, manual passes, and club leagues.'
+    },
+    {
+      id: 'quantum-forge',
+      title: 'Quantum Forge Idle',
+      category: 'Clicker',
+      tags: ['trending', 'casual', 'updated', 'recommended'],
+      popularity: 85,
+      image: IMG.neonDark,
+      desc: 'Automate sub-atomic reactors, unlock prestige dimensions, and optimize exponential production trees.'
+    },
+    {
+      id: 'shadow-chronicles',
+      title: 'Shadow Chronicles',
+      category: 'RPG',
+      tags: ['trending', 'popular', 'adventure', 'recommended'],
+      popularity: 95,
+      image: IMG.forest,
+      desc: 'Isometric dark-fantasy action RPG featuring deep skill constellations, craftable obsidian relics, and boss raids.'
+    },
+    {
+      id: 'metro-architect',
+      title: 'Metro Architect',
+      category: 'Simulation',
+      tags: ['updated', 'puzzle', 'strategy'],
+      popularity: 84,
+      image: IMG.gridBg,
+      desc: 'Design hyper-efficient underground transit networks for millions of commuters under strict budget and terrain constraints.'
+    },
+    {
+      id: 'prism-shift',
+      title: 'Prism Shift',
+      category: 'Puzzle',
+      tags: ['updated', 'casual', 'new'],
+      popularity: 86,
+      image: IMG.chess1,
+      desc: 'Bend light beams and manipulate perspective illusions across 120 handcrafted architectural chambers.'
+    },
+    {
+      id: 'nightline-courier',
+      title: 'Nightline Courier',
+      category: 'Driving',
+      tags: ['updated', 'popular', 'new'],
+      popularity: 90,
+      image: IMG.racing1,
+      desc: 'Deliver high-priority cargo across rain-slicked expressways while evading interceptors before dawn.'
+    },
+    {
+      id: 'orbital-siege',
+      title: 'Orbital Siege',
+      category: 'Strategy',
+      tags: ['multiplayer', 'popular', 'hot'],
+      popularity: 91,
+      image: IMG.space1,
+      desc: 'Real-time fleet tactics in zero gravity. Position dreadnoughts, launch interceptor wings, and control asteroid choke points.'
+    },
+    {
+      id: 'iron-odyssey',
+      title: 'Iron Odyssey',
+      category: 'Adventure',
+      tags: ['popular', 'recommended', 'rpg'],
+      popularity: 89,
+      image: IMG.mech,
+      desc: 'Pilot a customizable walker across ancient mechanical ruins to uncover the truth behind the Great Silence.'
+    }
+  ];
 
-/* ---------- Router ---------- */
-function route() {
-  closeSide(); const raw = location.hash.slice(2), [path, qs] = raw.split('?'), p = path.split('/').map(decodeURIComponent), q = new URLSearchParams(qs || '');
-  const t = p[0]; if (t === 'random') { location.hash = '#/game/' + (Math.random() * GAMES.length | 0); return; }
-  const key = t || 'home'; if (!S.pages.includes(key)) S.pages.push(key); if (t === 'cat' && !S.cats.includes(p[1])) { S.cats.push(p[1]); toast('Explored ' + p[1]); } store.save();
-  const v = $('#view'); v.innerHTML = '<div class="rail"><div class="skel"></div><div class="skel"></div><div class="skel"></div></div>';
-  setTimeout(() => {
-    v.innerHTML = t === 'game' ? V.game(p[1]) : t === 'list' ? V.list(p[1] in LISTS || p[1] === 'search' ? p[1] : 'trending', q) : t === 'cat' ? V.list('cat:' + p[1], q) : t === 'cats' ? V.cats() : t === 'profile' ? V.profile() : t === 'leaderboard' ? V.leaderboard(p[1] || 'all') : t === 'submit' ? V.submit() : t === 'page' ? V.page(p[1]) : V.home();
-    window.scrollTo(0, 0); $$('[data-h]').forEach(a => a.classList.toggle('on', a.dataset.h === path)); $$('#nav a').forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#/' + path));
-    clearInterval(timer); if (!t) timer = setInterval(() => step(1), 7000); sync();
-  }, 220);
-}
-function step(d) { slide = (slide + d + 4) % 4; const h = $('.hero'); if (h) h.outerHTML = hero(); }
-function sync() { $('#favCount').textContent = S.fav.length; $('#avatarBtn').innerHTML = avatar(); $('#themeBtn').textContent = { dark: '☾', light: '☀', contrast: '◑' }[S.theme]; }
-const closeSide = () => { $('#side').classList.remove('open'); $('#scrim').classList.remove('open'); };
+  const LEADERBOARD_PREVIEW = [
+    { rank: '#01', player: 'Kairo_M4', division: 'Obsidian Elite', title: 'Obsidian Protocol', points: '14,850 FP' },
+    { rank: '#02', player: 'VexNull', division: 'Obsidian Elite', title: 'Void Runner M4', points: '13,920 FP' },
+    { rank: '#03', player: 'Silversmith', division: 'Platinum I', title: 'Monolith Grandmaster', points: '12,410 FP' },
+    { rank: '#04', player: 'Nyx_09', division: 'Platinum I', title: 'Apex Zero: Night Drift', points: '11,780 FP' },
+    { rank: '#05', player: 'ZeroLatency', division: 'Platinum II', title: 'Chrome Colosseum', points: '10,940 FP' }
+  ];
 
-/* ---------- Actions ---------- */
-function open(id) { S.recent = [+id, ...S.recent.filter(x => x !== +id)].slice(0, 12); gain(10); location.hash = '#/game/' + id; }
-function launch(id) { // Games are locked: no playable content exists yet.
-  const x = g(id); modal(`<div class="th"><img alt="" src="${art(x.id, 1280, 720)}"></div><div class="lockic glass">🔒</div><h1 style="font-size:26px">${esc(x.t)}</h1><p style="color:var(--mut)">${x.cat}</p><div class="soon">COMING SOON</div><p style="color:var(--mut);margin:8px 0 16px">M4 GAMES is being built first. Games are still in development, so nothing is playable yet.</p><button class="btn pri" data-close data-lib>Back to Library</button>`);
-}
-function theme() { S.theme = { dark: 'light', light: 'contrast', contrast: 'dark' }[S.theme]; document.documentElement.dataset.theme = S.theme; store.save(); sync(); toast('Theme: ' + S.theme); }
-function suggest() {
-  const q = $('#q').value.trim().toLowerCase(), box = $('#sugg'); $('#qClear').hidden = !q;
-  const items = q ? GAMES.filter(x => [x.t, x.cat, ...x.tags].join(' ').toLowerCase().includes(q)).slice(0, 6).map(x => `<button data-open="${x.id}">${esc(x.t)} <small style="display:inline">${x.cat}</small></button>`) : S.hist.map(h => `<button data-q="${esc(h)}">↺ ${esc(h)}</button>`);
-  box.innerHTML = (q ? '' : S.hist.length ? '<small>Recent searches</small>' : '') + items.join('') || '<small>No matches</small>'; box.hidden = !q && !S.hist.length;
-}
+  const DEMO_FRIENDS = [
+    { name: 'Kairo_M4', tag: '#0001', status: 'Wishlisted Obsidian Protocol' },
+    { name: 'VexNull', tag: '#0412', status: 'Exploring M4 Originals' },
+    { name: 'Nyx_09', tag: '#0889', status: 'Offline • Ready for Launch' }
+  ];
 
-document.addEventListener('click', e => {
-  const t = e.target, c = s => t.closest(s);
-  if (c('[data-fav]')) { e.stopPropagation(); const id = +c('[data-fav]').dataset.fav, i = S.fav.indexOf(id); i < 0 ? (S.fav.push(id), gain(5), toast('Added to favorites')) : (S.fav.splice(i, 1), toast('Removed from favorites')); store.save(); sync(); $$(`[data-fav="${id}"]`).forEach(b => { b.classList.toggle('on', S.fav.includes(id)); if (b.classList.contains('btn')) b.textContent = S.fav.includes(id) ? '♥ Favorited' : '♡ Favorite'; }); if (location.hash.includes('list/favs')) route(); return; }
-  if (c('[data-play]')) return launch(c('[data-play]').dataset.play);
-  if (c('[data-open]')) { $('#sugg').hidden = true; return open(c('[data-open]').dataset.open); }
-  if (c('[data-slide]')) return step(+c('[data-slide]').dataset.slide);
-  if (c('[data-q]')) { $('#q').value = c('[data-q]').dataset.q; return doSearch(); }
-  if (c('[data-lib]')) location.hash = '#/';
-  if (c('[data-close]') || t.id === 'modal') closeModal();
-  if (c('#menuBtn')) { $('#side').classList.add('open'); $('#scrim').classList.add('open'); }
-  if (t.id === 'scrim') closeSide();
-  if (c('#collapse')) $('#side').classList.toggle('mini');
-  if (c('#themeBtn')) theme();
-  if (c('#qClear')) { $('#q').value = ''; suggest(); $('#q').focus(); }
-  if (c('#toTop')) window.scrollTo({ top: 0 });
-  if (c('[data-av]')) { S.av = +c('[data-av]').dataset.av; store.save(); $$('[data-av]').forEach(b => b.classList.toggle('on', +b.dataset.av === S.av)); sync(); }
-  if (c('[data-star]')) { const n = +c('[data-star]').dataset.star; $('#stars').dataset.v = n; $$('#stars button').forEach((b, i) => b.classList.toggle('on', i < n)); }
-  if (c('[data-like]')) { const [id, ts] = c('[data-like]').dataset.like.split(':'), r = S.reviews[id].find(v => v.t == ts); r.likes++; store.save(); $('#revs').innerHTML = revs(id, $('#rsort').value); }
-  if (!c('.search')) $('#sugg').hidden = true;
-});
-document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeModal(); closeSide(); $('#sugg').hidden = true; } if (e.key === 'Enter' && e.target.matches('.card')) open(e.target.dataset.open); if (e.key === '/' && !e.target.matches('input,textarea')) { e.preventDefault(); $('#q').focus(); } });
-document.addEventListener('change', e => {
-  if (e.target.id === 'sort') { const u = new URLSearchParams(location.hash.split('?')[1] || ''); u.set('sort', e.target.value); location.hash = location.hash.split('?')[0] + '?' + u; }
-  if (e.target.id === 'rsort') $('#revs').innerHTML = revs($('#rform').dataset.id, e.target.value);
-  if (e.target.id === 'lbsel') location.hash = '#/leaderboard/' + e.target.value;
-  if (e.target.id === 'lang') { S.lang = e.target.value; store.save(); toast('Language saved: ' + S.lang + ' (translations coming soon)'); }
-});
-document.addEventListener('submit', e => {
-  e.preventDefault(); const f = e.target;
-  if (f.id === 'rform') { const id = f.dataset.id, text = $('#rtext').value.trim(), n = +($('#stars').dataset.v || 0); if (!n) return toast('Pick a star rating first'); if (BAD.test(text) || SPAM.test(text)) return toast('Review blocked: please keep it friendly and link-free'); (S.reviews[id] = S.reviews[id] || []).push({ name: S.name, stars: n, text, likes: 0, t: Date.now() }); gain(15); store.save(); f.reset(); $('#revs').innerHTML = revs(id, $('#rsort').value); toast('Review saved on this device'); }
-  if (f.id === 'pform') { S.name = $('#pname').value.trim() || 'Player'; store.save(); toast('Profile saved'); route(); }
-  if (f.id === 'sform') { S.subs.push(Object.fromEntries(new FormData(f))); gain(20); store.save(); toast('Saved as a preview entry. Not published.'); route(); }
-});
-function doSearch() { const q = $('#q').value.trim(); if (!q) return; S.hist = [q, ...S.hist.filter(h => h !== q)].slice(0, 6); store.save(); $('#sugg').hidden = true; location.hash = '#/list/search?q=' + encodeURIComponent(q); }
-$('#q').addEventListener('input', suggest); $('#q').addEventListener('focus', suggest);
-$('#q').addEventListener('keydown', e => { if (e.key === 'Enter') doSearch(); });
+  const INFO_MODAL_CONTENT = {
+    about: {
+      title: 'About M4 GAMES',
+      body: `<p><strong>M4 GAMES</strong> is an independent next-generation gaming platform crafted with a minimalist black-and-white visual philosophy.</p>
+             <p>Our mission is to eliminate bloated launchers, noisy interfaces, and intrusive clutter—delivering instant, high-frame-rate browser and cloud titles directly to desktop and mobile devices.</p>
+             <p>We are currently in our <strong>Pre-Launch Showcase Phase</strong>. Every title listed on the platform is actively undergoing development and quality assurance.</p>`
+    },
+    submit: {
+      title: 'Submit a Game to M4 GAMES',
+      body: `<p>Are you building a standout WebGL, HTML5, or cloud-ready game? Partner with M4 GAMES for our inaugural launch wave.</p>
+             <p><strong>Developer Benefits:</strong></p>
+             <ul>
+               <li>• Featured placement on our monochrome storefront</li>
+               <li>• Zero-friction instant browser loading</li>
+               <li>• Built-in cloud saves, leaderboards, and creator revenue share</li>
+             </ul>
+             <p>Send build demos and studio decks to: <strong>developers@m4games.io</strong></p>`
+    },
+    faq: {
+      title: 'Frequently Asked Questions',
+      body: `<p><strong>When can I play the games listed on M4 GAMES?</strong><br/>All titles currently display a <em>COMING SOON</em> badge while our studio and partner teams finalize playable builds. Wishlist any game to receive launch alerts.</p>
+             <p><strong>Will M4 GAMES work on phones and tablets?</strong><br/>Yes. M4 GAMES is engineered from the ground up for PCs, laptops, iOS, and Android browsers.</p>
+             <p><strong>Are accounts live yet?</strong><br/>Right now you can create a local demo profile stored safely in your browser to save your favourites and preferences ahead of full cloud account rollout.</p>`
+    },
+    contact: {
+      title: 'Contact M4 GAMES',
+      body: `<p>Have press inquiries, partnership proposals, or platform feedback?</p>
+             <p>• General & Support: <strong>support@m4games.io</strong><br/>
+                • Studio Partnerships: <strong>developers@m4games.io</strong><br/>
+                • Press & Media Kit: <strong>press@m4games.io</strong></p>`
+    },
+    privacy: {
+      title: 'Privacy Policy',
+      body: `<p>M4 GAMES respects player privacy. During our Pre-Launch Showcase, your wishlist, recently viewed games, and theme preferences are stored strictly locally on your device via browser <code>localStorage</code>.</p>
+             <p>No personal data is sold or shared with third-party advertising networks.</p>`
+    },
+    terms: {
+      title: 'Terms of Service',
+      body: `<p>Welcome to M4 GAMES. By accessing this preview platform, you acknowledge that all game titles, artwork, and features are pre-release showcases subject to refinement prior to public launch.</p>
+             <p>The M4 GAMES brand, mascot logo, and platform interface are proprietary intellectual property of M4 GAMES.</p>`
+    },
+    safety: {
+      title: 'Safe Gaming Guidelines',
+      body: `<p>M4 GAMES is committed to building a fair, respectful, and inclusive competitive environment:</p>
+             <ul>
+               <li>• Zero tolerance for cheating, exploits, or automated bots.</li>
+               <li>• Respect fellow players in squads and community spaces.</li>
+               <li>• Balanced session reminders to support healthy gaming habits.</li>
+             </ul>`
+    },
+    social: {
+      title: 'Official M4 GAMES Channels',
+      body: `<p>Follow official development updates, behind-the-scenes M4 Originals previews, and exact launch countdowns across our verified channels:</p>
+             <p><strong>@M4GamesOfficial</strong> on X, Discord, YouTube, and Instagram.</p>`
+    }
+  };
 
-/* ---------- Init ---------- */
-document.documentElement.dataset.theme = S.theme; $('#lang').value = S.lang; side(); gain(0);
-window.addEventListener('hashchange', route); route();
-window.addEventListener('load', () => setTimeout(() => $('#loader').classList.add('off'), 600));
+  /* ==========================================================================
+     2. STATE MANAGEMENT (LOCALSTORAGE PERSISTENCE)
+     ========================================================================== */
+  const STORAGE_KEY = 'm4_games_state_v1';
+
+  const defaultState = {
+    favourites: ['obsidian-protocol', 'void-runner-m4'],
+    recentlyViewed: ['obsidian-protocol'],
+    user: null,
+    theme: 'obsidian',
+    language: 'EN',
+    notificationsRead: false,
+    sentInvites: []
+  };
+
+  let state = loadState();
+  let currentHeroIndex = 0;
+  let heroTimer = null;
+  let activeModalGameId = null;
+  let currentFilter = {
+    search: '',
+    category: 'ALL',
+    tag: 'ALL',
+    sort: 'featured'
+  };
+
+  function loadState() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+      return saved ? { ...defaultState, ...saved } : { ...defaultState };
+    } catch {
+      return { ...defaultState };
+    }
+  }
+
+  function saveState() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch {
+      /* Ignore storage quota errors */
+    }
+  }
+
+  /* ==========================================================================
+     3. INITIALIZATION & BOOT LOADER
+     ========================================================================== */
+  document.addEventListener('DOMContentLoaded', () => {
+    applyTheme(state.theme);
+    document.getElementById('language-select').value = state.language;
+
+    renderSidebarCategories();
+    renderCategoryCarousel();
+    renderHeroCarousel();
+    renderHomepageGrids();
+    renderLeaderboards();
+    renderNotifications();
+    renderFriendsList();
+    updateFavBadge();
+    updateAuthUI();
+
+    bindEvents();
+    initScrollReveal();
+
+    // Smooth dismiss of M4 GAMES loading screen
+    setTimeout(() => {
+      const loader = document.getElementById('loader-screen');
+      if (loader) {
+        loader.classList.add('fade-out');
+        setTimeout(() => loader.remove(), 600);
+      }
+    }, 950);
+  });
+
+  /* ==========================================================================
+     4. RENDERING FUNCTIONS
+     ========================================================================== */
+  function createGameCardHTML(game) {
+    const isFav = state.favourites.includes(game.id);
+    return `
+      <article class="game-card" data-game-id="${game.id}" tabindex="0" role="button" aria-label="${game.title} - ${game.category} - Coming Soon">
+        <div class="game-card-thumb-wrap">
+          <span class="coming-soon-pill">COMING SOON</span>
+          <button
+            type="button"
+            class="card-fav-btn ${isFav ? 'active' : ''}"
+            data-fav-toggle="${game.id}"
+            aria-label="${isFav ? 'Remove from favourites' : 'Add to favourites'}"
+            title="${isFav ? 'Wishlisted' : 'Add to Wishlist'}"
+          >
+            ${isFav ? '♥' : '♡'}
+          </button>
+          <img src="${game.image}" alt="${game.title}" class="game-card-img" loading="lazy" />
+          <div class="game-card-gradient"></div>
+          <div class="game-card-info">
+            <h3 class="game-card-title">${game.title}</h3>
+            <div class="game-card-meta-row">
+              <span>${game.category}</span>
+              <span class="game-card-hover-cta">Details ›</span>
+            </div>
+          </div>
+        </div>
+      </article>
+    `;
+  }
+
+  function renderSidebarCategories() {
+    const list = document.getElementById('category-nav-list');
+    const select = document.getElementById('filter-category-select');
+
+    list.innerHTML = CATEGORIES.map(
+      (cat) => `
+      <li>
+        <button class="nav-item" data-category="${cat.name}">
+          <span class="nav-ico">${cat.icon}</span>
+          <span class="nav-text">${cat.name}</span>
+        </button>
+      </li>
+    `
+    ).join('');
+
+    CATEGORIES.forEach((cat) => {
+      const opt = document.createElement('option');
+      opt.value = cat.name;
+      opt.textContent = cat.name;
+      select.appendChild(opt);
+    });
+  }
+
+  function renderCategoryCarousel() {
+    const track = document.getElementById('category-carousel-track');
+    track.innerHTML = CATEGORIES.slice(0, 12)
+      .map(
+        (cat) => `
+      <button class="cat-pill-card" data-category-card="${cat.name}">
+        <span class="cat-pill-icon">${cat.icon}</span>
+        <div>
+          <div class="cat-pill-title">${cat.name}</div>
+          <div style="font-size:0.72rem;color:var(--text-secondary)">${cat.tagline}</div>
+        </div>
+      </button>
+    `
+      )
+      .join('');
+  }
+
+  function renderHeroCarousel() {
+    const slidesEl = document.getElementById('hero-slides');
+    const dotsEl = document.getElementById('hero-dots');
+
+    slidesEl.innerHTML = HERO_SLIDES.map(
+      (slide, idx) => `
+      <div class="hero-slide ${idx === 0 ? 'active' : ''}" data-slide-idx="${idx}">
+        <div class="hero-slide-content">
+          <span class="hero-eyebrow">${slide.eyebrow}</span>
+          <h1 class="hero-title">${slide.title}</h1>
+          <p class="hero-desc">${slide.desc}</p>
+          <div class="hero-cta-group">
+            <button class="btn-primary-pill" data-hero-action="${slide.actionType}" data-hero-target="${slide.actionTarget}">
+              ${slide.ctaPrimary}
+            </button>
+            <button class="btn-outline-pill" id="hero-browse-btn-${idx}" data-hero-action="browse" data-hero-target="ALL">
+              Browse Catalog
+            </button>
+          </div>
+        </div>
+        <div class="hero-slide-visual">
+          <img src="${slide.image}" alt="${slide.title}" />
+        </div>
+      </div>
+    `
+    ).join('');
+
+    dotsEl.innerHTML = HERO_SLIDES.map(
+      (_, idx) => `
+      <button class="hero-dot ${idx === 0 ? 'active' : ''}" data-hero-dot="${idx}" aria-label="Slide ${idx + 1}"></button>
+    `
+    ).join('');
+
+    startHeroAutoplay();
+  }
+
+  function goToHeroSlide(index) {
+    currentHeroIndex = (index + HERO_SLIDES.length) % HERO_SLIDES.length;
+    document.querySelectorAll('.hero-slide').forEach((el, i) => {
+      el.classList.toggle('active', i === currentHeroIndex);
+    });
+    document.querySelectorAll('.hero-dot').forEach((dot, i) => {
+      dot.classList.toggle('active', i === currentHeroIndex);
+    });
+  }
+
+  function startHeroAutoplay() {
+    clearInterval(heroTimer);
+    heroTimer = setInterval(() => {
+      goToHeroSlide(currentHeroIndex + 1);
+    }, 5500);
+  }
+
+  function renderHomepageGrids() {
+    const byTag = (tag, limit) => GAMES.filter((g) => g.tags.includes(tag)).slice(0, limit);
+
+    document.getElementById('grid-top-games').innerHTML = byTag('top', 6).map(createGameCardHTML).join('');
+    document.getElementById('grid-featured-games').innerHTML = byTag('featured', 6).map(createGameCardHTML).join('');
+    document.getElementById('grid-originals-games').innerHTML = byTag('originals', 4).map(createGameCardHTML).join('');
+    document.getElementById('grid-trending-games').innerHTML = byTag('trending', 6).map(createGameCardHTML).join('');
+    document.getElementById('grid-new-games').innerHTML = byTag('new', 6).map(createGameCardHTML).join('');
+    document.getElementById('grid-recently-added').innerHTML = [...GAMES].reverse().slice(0, 6).map(createGameCardHTML).join('');
+    document.getElementById('grid-multiplayer-games').innerHTML = byTag('multiplayer', 6).map(createGameCardHTML).join('');
+    document.getElementById('grid-popular-games').innerHTML = [...GAMES]
+      .sort((a, b) => b.popularity - a.popularity)
+      .slice(0, 6)
+      .map(createGameCardHTML)
+      .join('');
+    document.getElementById('grid-recommended-games').innerHTML = byTag('recommended', 6).map(createGameCardHTML).join('');
+    document.getElementById('grid-browse-all').innerHTML = GAMES.map(createGameCardHTML).join('');
+    document.getElementById('total-catalog-pill').textContent = `${GAMES.length} Titles • Coming Soon`;
+  }
+
+  function renderLeaderboards() {
+    const tbody = document.getElementById('leaderboard-tbody');
+    tbody.innerHTML = LEADERBOARD_PREVIEW.map(
+      (row) => `
+      <tr>
+        <td><strong>${row.rank}</strong></td>
+        <td>${row.player}</td>
+        <td><span class="meta-pill outline">${row.division}</span></td>
+        <td>${row.title} <small style="color:var(--text-muted)">(Coming Soon)</small></td>
+        <td><strong>${row.points}</strong></td>
+      </tr>
+    `
+    ).join('');
+  }
+
+  function renderNotifications() {
+    const list = document.getElementById('notifications-list');
+    const dot = document.getElementById('notif-dot');
+    dot.classList.toggle('read', state.notificationsRead);
+
+    const items = [
+      { text: 'Welcome to M4 GAMES! All inaugural titles are in final pre-launch polish.', time: 'Just now' },
+      { text: 'Obsidian Protocol & Void Runner M4 added to M4 Originals showcase.', time: '2 hours ago' },
+      { text: 'Wishlist any Coming Soon title to receive early access alerts.', time: '1 day ago' }
+    ];
+
+    list.innerHTML = items
+      .map(
+        (n) => `
+      <div class="notif-item ${state.notificationsRead ? '' : 'unread'}">
+        <div>${n.text}</div>
+        <span class="notif-time">${n.time}</span>
+      </div>
+    `
+      )
+      .join('');
+  }
+
+  function renderFriendsList() {
+    const container = document.getElementById('friends-list-container');
+    const allFriends = [
+      ...DEMO_FRIENDS,
+      ...state.sentInvites.map((name) => ({
+        name,
+        tag: '#NEW',
+        status: 'Invite Pending (Demo)'
+      }))
+    ];
+
+    container.innerHTML = allFriends
+      .map(
+        (f) => `
+      <div class="friend-row">
+        <div class="friend-info">
+          <div class="friend-avatar">${f.name.slice(0, 2).toUpperCase()}</div>
+          <div>
+            <strong>${f.name}</strong> <span style="color:var(--text-muted);font-size:0.78rem">${f.tag}</span>
+            <div class="friend-status">${f.status}</div>
+          </div>
+        </div>
+        <span class="status-pill-preview">QUEUED</span>
+      </div>
+    `
+      )
+      .join('');
+  }
+
+  /* ==========================================================================
+     5. NAVIGATION, SEARCH, & FILTERING ENGINE
+     ========================================================================== */
+  function showHomepage() {
+    document.getElementById('homepage-view').classList.remove('hidden');
+    document.getElementById('filter-view').classList.add('hidden');
+    document.getElementById('leaderboards-view').classList.add('hidden');
+    setActiveSidebarItem('home', null);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function showLeaderboards() {
+    document.getElementById('homepage-view').classList.add('hidden');
+    document.getElementById('filter-view').classList.add('hidden');
+    document.getElementById('leaderboards-view').classList.remove('hidden');
+    setActiveSidebarItem('leaderboards', null);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function applyFiltersAndRender(customTitle = null) {
+    const homeView = document.getElementById('homepage-view');
+    const filterView = document.getElementById('filter-view');
+    const lbView = document.getElementById('leaderboards-view');
+
+    homeView.classList.add('hidden');
+    lbView.classList.add('hidden');
+    filterView.classList.remove('hidden');
+
+    document.getElementById('filter-category-select').value = currentFilter.category;
+    document.getElementById('filter-tag-select').value = currentFilter.tag;
+    document.getElementById('sort-select').value = currentFilter.sort;
+
+    let results = [...GAMES];
+
+    // Special tag: Recently Viewed
+    if (currentFilter.tag === 'recent') {
+      results = state.recentlyViewed
+        .map((id) => GAMES.find((g) => g.id === id))
+        .filter(Boolean);
+    } else if (currentFilter.tag !== 'ALL') {
+      results = results.filter((g) => g.tags.includes(currentFilter.tag));
+    }
+
+    if (currentFilter.category !== 'ALL') {
+      results = results.filter(
+        (g) => g.category.toLowerCase() === currentFilter.category.toLowerCase()
+      );
+    }
+
+    if (currentFilter.search.trim() !== '') {
+      const q = currentFilter.search.trim().toLowerCase();
+      results = results.filter(
+        (g) =>
+          g.title.toLowerCase().includes(q) ||
+          g.category.toLowerCase().includes(q) ||
+          g.desc.toLowerCase().includes(q)
+      );
+    }
+
+    // Sorting
+    if (currentFilter.sort === 'popular') {
+      results.sort((a, b) => b.popularity - a.popularity);
+    } else if (currentFilter.sort === 'az') {
+      results.sort((a, b) => a.title.localeCompare(b.title));
+    } else if (currentFilter.sort === 'za') {
+      results.sort((a, b) => b.title.localeCompare(a.title));
+    }
+
+    const headingEl = document.getElementById('filter-heading');
+    if (customTitle) {
+      headingEl.textContent = customTitle;
+    } else if (currentFilter.search) {
+      headingEl.textContent = `Search: "${currentFilter.search}"`;
+    } else if (currentFilter.category !== 'ALL') {
+      headingEl.textContent = `${currentFilter.category} Games`;
+    } else if (currentFilter.tag !== 'ALL') {
+      const labels = {
+        originals: 'M4 Originals',
+        hot: 'Hot Games',
+        new: 'New Releases',
+        updated: 'Recently Updated',
+        multiplayer: 'Multiplayer Games',
+        recent: 'Recently Viewed Titles'
+      };
+      headingEl.textContent = labels[currentFilter.tag] || 'Filtered Games';
+    } else {
+      headingEl.textContent = 'All Upcoming Games';
+    }
+
+    document.getElementById('filter-count-pill').textContent = `${results.length} Title${results.length === 1 ? '' : 's'}`;
+
+    const grid = document.getElementById('filtered-games-grid');
+    const noResults = document.getElementById('no-results-panel');
+
+    if (results.length === 0) {
+      grid.innerHTML = '';
+      noResults.classList.remove('hidden');
+    } else {
+      noResults.classList.add('hidden');
+      grid.innerHTML = results.map(createGameCardHTML).join('');
+    }
+  }
+
+  function setActiveSidebarItem(navKey, categoryName) {
+    document.querySelectorAll('.left-sidebar .nav-item').forEach((btn) => {
+      btn.classList.remove('active');
+      if (navKey && btn.dataset.nav === navKey) btn.classList.add('active');
+      if (categoryName && btn.dataset.category === categoryName) btn.classList.add('active');
+    });
+  }
+
+  /* ==========================================================================
+     6. GAME DETAILS MODAL (COMING SOON) & FAVOURITES
+     ========================================================================== */
+  function openGameModal(gameId) {
+    const game = GAMES.find((g) => g.id === gameId);
+    if (!game) return;
+
+    activeModalGameId = game.id;
+
+    // Track in Recently Viewed
+    state.recentlyViewed = [game.id, ...state.recentlyViewed.filter((id) => id !== game.id)].slice(0, 12);
+    saveState();
+
+    document.getElementById('modal-game-img').src = game.image;
+    document.getElementById('modal-game-img').alt = game.title;
+    document.getElementById('modal-game-title').textContent = game.title;
+    document.getElementById('modal-game-category').textContent = game.category;
+    document.getElementById('modal-game-tag').textContent = game.tags.includes('originals')
+      ? 'M4 Original'
+      : 'M4 Partner Showcase';
+    document.getElementById('modal-game-desc').textContent = game.desc;
+
+    updateModalFavButton();
+    document.getElementById('game-detail-modal').classList.remove('hidden');
+  }
+
+  function updateModalFavButton() {
+    if (!activeModalGameId) return;
+    const isFav = state.favourites.includes(activeModalGameId);
+    document.getElementById('modal-fav-icon').textContent = isFav ? '♥' : '♡';
+    document.getElementById('modal-fav-label').textContent = isFav ? 'Wishlisted' : 'Add to Wishlist';
+  }
+
+  function toggleFavourite(gameId) {
+    const idx = state.favourites.indexOf(gameId);
+    const game = GAMES.find((g) => g.id === gameId);
+    if (idx > -1) {
+      state.favourites.splice(idx, 1);
+      showToast(`Removed ${game ? game.title : 'game'} from Wishlist`);
+    } else {
+      state.favourites.push(gameId);
+      showToast(`Added ${game ? game.title : 'game'} to Wishlist`);
+    }
+    saveState();
+    updateFavBadge();
+    syncHeartButtons(gameId);
+    updateModalFavButton();
+  }
+
+  function syncHeartButtons(gameId) {
+    const isFav = state.favourites.includes(gameId);
+    document.querySelectorAll(`[data-fav-toggle="${gameId}"]`).forEach((btn) => {
+      btn.classList.toggle('active', isFav);
+      btn.textContent = isFav ? '♥' : '♡';
+    });
+  }
+
+  function updateFavBadge() {
+    document.getElementById('fav-badge-count').textContent = state.favourites.length;
+  }
+
+  function openMyGamesModal(activeTab = 'favourites') {
+    document.getElementById('tab-fav-count').textContent = state.favourites.length;
+    document.getElementById('tab-rec-count').textContent = state.recentlyViewed.length;
+
+    document.querySelectorAll('#mygames-tabs .seg-btn').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.tab === activeTab);
+    });
+
+    const ids = activeTab === 'favourites' ? state.favourites : state.recentlyViewed;
+    const games = ids.map((id) => GAMES.find((g) => g.id === id)).filter(Boolean);
+    const container = document.getElementById('mygames-content');
+
+    if (games.length === 0) {
+      container.innerHTML = `<p style="color:var(--text-secondary);grid-column:1/-1;padding:24px 0;text-align:center;">
+        ${activeTab === 'favourites' ? 'No wishlisted games yet. Click the heart icon on any game card.' : 'No games inspected yet.'}
+      </p>`;
+    } else {
+      container.innerHTML = games.map(createGameCardHTML).join('');
+    }
+
+    document.getElementById('my-games-modal').classList.remove('hidden');
+  }
+
+  /* ==========================================================================
+     7. THEME, AUTH & EVENT BINDINGS
+     ========================================================================== */
+  function applyTheme(themeName) {
+    state.theme = themeName;
+    document.documentElement.setAttribute('data-theme', themeName);
+    document.querySelectorAll('#theme-selector .seg-btn').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.themeVal === themeName);
+    });
+    saveState();
+  }
+
+  function updateAuthUI() {
+    const btnText = document.getElementById('auth-btn-text');
+    const loggedOutView = document.getElementById('auth-logged-out-view');
+    const loggedInView = document.getElementById('auth-logged-in-view');
+
+    if (state.user) {
+      btnText.textContent = state.user.username;
+      loggedOutView.classList.add('hidden');
+      loggedInView.classList.remove('hidden');
+      document.getElementById('profile-display-name').textContent = state.user.username;
+      document.getElementById('profile-display-email').textContent = state.user.email;
+      document.getElementById('profile-avatar-initial').textContent = state.user.username.slice(0, 2).toUpperCase();
+      document.getElementById('profile-fav-stat').textContent = state.favourites.length;
+      document.getElementById('profile-rec-stat').textContent = state.recentlyViewed.length;
+    } else {
+      btnText.textContent = 'Log In';
+      loggedOutView.classList.remove('hidden');
+      loggedInView.classList.add('hidden');
+    }
+  }
+
+  function closeAllPopovers() {
+    document.getElementById('notifications-popover').classList.add('hidden');
+    document.getElementById('settings-popover').classList.add('hidden');
+  }
+
+  function closeMobileSidebar() {
+    document.getElementById('left-sidebar').classList.remove('mobile-open');
+    document.getElementById('sidebar-backdrop').classList.add('hidden');
+  }
+
+  function showToast(message) {
+    const container = document.getElementById('toast-container');
+    const toast = document.createElement('div');
+    toast.className = 'toast-msg';
+    toast.textContent = message;
+    container.appendChild(toast);
+    setTimeout(() => {
+      toast.style.opacity = '0';
+      toast.style.transition = 'opacity 0.25s ease';
+      setTimeout(() => toast.remove(), 260);
+    }, 2400);
+  }
+
+  function initScrollReveal() {
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add('revealed');
+            observer.unobserve(entry.target);
+          }
+        });
+      },
+      { threshold: 0.08 }
+    );
+
+    document.querySelectorAll('.reveal-section').forEach((sec) => observer.observe(sec));
+  }
+
+  function bindEvents() {
+    // Sidebar Toggle (Desktop collapse + Mobile drawer)
+    const sidebar = document.getElementById('left-sidebar');
+    const mainViewport = document.getElementById('main-viewport');
+    const backdrop = document.getElementById('sidebar-backdrop');
+    const toggleBtn = document.getElementById('sidebar-toggle');
+
+    toggleBtn.addEventListener('click', () => {
+      if (window.innerWidth <= 768) {
+        const isOpen = sidebar.classList.toggle('mobile-open');
+        backdrop.classList.toggle('hidden', !isOpen);
+      } else {
+        const isCollapsed = sidebar.classList.toggle('collapsed');
+        mainViewport.classList.toggle('expanded', isCollapsed);
+        toggleBtn.setAttribute('aria-expanded', String(!isCollapsed));
+      }
+    });
+
+    backdrop.addEventListener('click', closeMobileSidebar);
+
+    // Brand Logo Home Click
+    document.getElementById('brand-home-btn').addEventListener('click', (e) => {
+      e.preventDefault();
+      currentFilter = { search: '', category: 'ALL', tag: 'ALL', sort: 'featured' };
+      document.getElementById('global-search-input').value = '';
+      document.getElementById('search-clear-btn').classList.add('hidden');
+      showHomepage();
+      closeMobileSidebar();
+    });
+
+    // Main Sidebar Navigation
+    document.getElementById('main-nav-list').addEventListener('click', (e) => {
+      const btn = e.target.closest('.nav-item');
+      if (!btn) return;
+      const nav = btn.dataset.nav;
+      closeMobileSidebar();
+
+      if (nav === 'home') {
+        showHomepage();
+      } else if (nav === 'leaderboards') {
+        showLeaderboards();
+      } else {
+        currentFilter = { search: '', category: 'ALL', tag: nav, sort: 'featured' };
+        setActiveSidebarItem(nav, null);
+        applyFiltersAndRender();
+      }
+    });
+
+    // Category Sidebar Navigation
+    document.getElementById('category-nav-list').addEventListener('click', (e) => {
+      const btn = e.target.closest('.nav-item');
+      if (!btn) return;
+      const cat = btn.dataset.category;
+      closeMobileSidebar();
+      currentFilter = { search: '', category: cat, tag: 'ALL', sort: 'featured' };
+      setActiveSidebarItem(null, cat);
+      applyFiltersAndRender(`${cat} Games`);
+    });
+
+    // Category Top Pill Carousel
+    const catTrack = document.getElementById('category-carousel-track');
+    catTrack.addEventListener('click', (e) => {
+      const card = e.target.closest('.cat-pill-card');
+      if (!card) return;
+      const cat = card.dataset.categoryCard;
+      currentFilter = { search: '', category: cat, tag: 'ALL', sort: 'featured' };
+      setActiveSidebarItem(null, cat);
+      applyFiltersAndRender(`${cat} Games`);
+    });
+
+    document.getElementById('cat-prev').addEventListener('click', () => {
+      catTrack.scrollBy({ left: -420, behavior: 'smooth' });
+    });
+    document.getElementById('cat-next').addEventListener('click', () => {
+      catTrack.scrollBy({ left: 420, behavior: 'smooth' });
+    });
+
+    // Hero Carousel Controls
+    document.getElementById('hero-prev').addEventListener('click', () => {
+      goToHeroSlide(currentHeroIndex - 1);
+      startHeroAutoplay();
+    });
+    document.getElementById('hero-next').addEventListener('click', () => {
+      goToHeroSlide(currentHeroIndex + 1);
+      startHeroAutoplay();
+    });
+    document.getElementById('hero-dots').addEventListener('click', (e) => {
+      const dot = e.target.closest('.hero-dot');
+      if (!dot) return;
+      goToHeroSlide(Number(dot.dataset.heroDot));
+      startHeroAutoplay();
+    });
+    document.getElementById('hero-slides').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-hero-action]');
+      if (!btn) return;
+      const type = btn.dataset.heroAction;
+      const target = btn.dataset.heroTarget;
+      if (type === 'nav') {
+        currentFilter = { search: '', category: 'ALL', tag: target, sort: 'featured' };
+        setActiveSidebarItem(target, null);
+        applyFiltersAndRender();
+      } else if (type === 'game') {
+        openGameModal(target);
+      } else if (type === 'auth') {
+        updateAuthUI();
+        document.getElementById('auth-modal').classList.remove('hidden');
+      } else if (type === 'browse') {
+        currentFilter = { search: '', category: 'ALL', tag: 'ALL', sort: 'featured' };
+        applyFiltersAndRender('Browse All Games');
+      }
+    });
+
+    // Section "View all" & "Filter & Sort Catalog" buttons
+    document.addEventListener('click', (e) => {
+      const viewAllBtn = e.target.closest('[data-viewall]');
+      if (viewAllBtn) {
+        const tag = viewAllBtn.dataset.viewall;
+        currentFilter = { search: '', category: 'ALL', tag, sort: 'featured' };
+        applyFiltersAndRender();
+      }
+    });
+
+    document.getElementById('btn-open-full-catalog').addEventListener('click', () => {
+      currentFilter = { search: '', category: 'ALL', tag: 'ALL', sort: 'featured' };
+      applyFiltersAndRender('Browse All Games');
+    });
+
+    // Global Search Bar + Keyboard Shortcut '/'
+    const searchInput = document.getElementById('global-search-input');
+    const searchClear = document.getElementById('search-clear-btn');
+
+    searchInput.addEventListener('input', (e) => {
+      const val = e.target.value;
+      searchClear.classList.toggle('hidden', val.length === 0);
+      currentFilter.search = val;
+      if (val.trim() === '' && currentFilter.category === 'ALL' && currentFilter.tag === 'ALL') {
+        showHomepage();
+      } else {
+        applyFiltersAndRender();
+      }
+    });
+
+    searchClear.addEventListener('click', () => {
+      searchInput.value = '';
+      searchClear.classList.add('hidden');
+      currentFilter.search = '';
+      if (currentFilter.category === 'ALL' && currentFilter.tag === 'ALL') {
+        showHomepage();
+      } else {
+        applyFiltersAndRender();
+      }
+      searchInput.focus();
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === '/' && document.activeElement !== searchInput && !['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName)) {
+        e.preventDefault();
+        searchInput.focus();
+      } else if (e.key === 'Escape') {
+        closeAllPopovers();
+        document.querySelectorAll('.modal-overlay').forEach((m) => m.classList.add('hidden'));
+      }
+    });
+
+    // Filter Toolbar Controls
+    document.getElementById('filter-category-select').addEventListener('change', (e) => {
+      currentFilter.category = e.target.value;
+      applyFiltersAndRender();
+    });
+    document.getElementById('filter-tag-select').addEventListener('change', (e) => {
+      currentFilter.tag = e.target.value;
+      applyFiltersAndRender();
+    });
+    document.getElementById('sort-select').addEventListener('change', (e) => {
+      currentFilter.sort = e.target.value;
+      applyFiltersAndRender();
+    });
+
+    const resetAllFilters = () => {
+      currentFilter = { search: '', category: 'ALL', tag: 'ALL', sort: 'featured' };
+      searchInput.value = '';
+      searchClear.classList.add('hidden');
+      applyFiltersAndRender('All Upcoming Games');
+    };
+
+    document.getElementById('btn-reset-filters').addEventListener('click', resetAllFilters);
+    document.getElementById('btn-clear-empty-search').addEventListener('click', resetAllFilters);
+    document.getElementById('btn-back-home-filter').addEventListener('click', showHomepage);
+    document.getElementById('btn-back-home-lb').addEventListener('click', showHomepage);
+
+    // Delegated Game Card Click & Favourite Heart Click
+    document.addEventListener('click', (e) => {
+      const favBtn = e.target.closest('[data-fav-toggle]');
+      if (favBtn) {
+        e.stopPropagation();
+        toggleFavourite(favBtn.dataset.favToggle);
+        return;
+      }
+
+      const card = e.target.closest('.game-card');
+      if (card) {
+        openGameModal(card.dataset.gameId);
+      }
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && document.activeElement.classList.contains('game-card')) {
+        openGameModal(document.activeElement.dataset.gameId);
+      }
+    });
+
+    // Game Details Modal Controls
+    document.getElementById('close-game-modal').addEventListener('click', () => {
+      document.getElementById('game-detail-modal').classList.add('hidden');
+    });
+    document.getElementById('modal-back-btn').addEventListener('click', () => {
+      document.getElementById('game-detail-modal').classList.add('hidden');
+    });
+    document.getElementById('modal-fav-btn').addEventListener('click', () => {
+      if (activeModalGameId) toggleFavourite(activeModalGameId);
+    });
+
+    // Header Popovers (Notifications & Settings)
+    document.getElementById('btn-notifications').addEventListener('click', (e) => {
+      e.stopPropagation();
+      const pop = document.getElementById('notifications-popover');
+      const wasHidden = pop.classList.contains('hidden');
+      closeAllPopovers();
+      if (wasHidden) pop.classList.remove('hidden');
+    });
+
+    document.getElementById('mark-all-read-btn').addEventListener('click', () => {
+      state.notificationsRead = true;
+      saveState();
+      renderNotifications();
+    });
+
+    document.getElementById('btn-settings').addEventListener('click', (e) => {
+      e.stopPropagation();
+      const pop = document.getElementById('settings-popover');
+      const wasHidden = pop.classList.contains('hidden');
+      closeAllPopovers();
+      if (wasHidden) pop.classList.remove('hidden');
+    });
+
+    document.getElementById('theme-selector').addEventListener('click', (e) => {
+      const btn = e.target.closest('.seg-btn');
+      if (!btn) return;
+      applyTheme(btn.dataset.themeVal);
+      showToast(`Theme set to ${btn.textContent}`);
+    });
+
+    document.getElementById('language-select').addEventListener('change', (e) => {
+      state.language = e.target.value;
+      saveState();
+      showToast(`Language preference saved: ${e.target.options[e.target.selectedIndex].text}`);
+    });
+
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('.dropdown-anchor')) closeAllPopovers();
+    });
+
+    // Header Modals: Friends, My Games, Auth/Profile
+    document.getElementById('btn-friends').addEventListener('click', () => {
+      closeAllPopovers();
+      document.getElementById('friends-modal').classList.remove('hidden');
+    });
+
+    document.getElementById('btn-send-friend-req').addEventListener('click', () => {
+      const input = document.getElementById('friend-search-input');
+      const val = input.value.trim();
+      if (!val) return;
+      state.sentInvites.push(val);
+      saveState();
+      renderFriendsList();
+      input.value = '';
+      showToast(`Demo squad invite queued for ${val}`);
+    });
+
+    document.getElementById('btn-my-games').addEventListener('click', () => {
+      closeAllPopovers();
+      openMyGamesModal('favourites');
+    });
+
+    document.getElementById('mygames-tabs').addEventListener('click', (e) => {
+      const btn = e.target.closest('.seg-btn');
+      if (!btn) return;
+      openMyGamesModal(btn.dataset.tab);
+    });
+
+    document.getElementById('btn-auth-profile').addEventListener('click', () => {
+      closeAllPopovers();
+      updateAuthUI();
+      document.getElementById('auth-modal').classList.remove('hidden');
+    });
+
+    // Auth Login / Register Tabs & Form
+    document.getElementById('auth-mode-tabs').addEventListener('click', (e) => {
+      const btn = e.target.closest('.seg-btn');
+      if (!btn) return;
+      document.querySelectorAll('#auth-mode-tabs .seg-btn').forEach((b) => b.classList.remove('active'));
+      btn.classList.add('active');
+      const isRegister = btn.dataset.authMode === 'register';
+      document.getElementById('auth-submit-btn').textContent = isRegister
+        ? 'Create Local Founder Profile'
+        : 'Continue to M4 GAMES';
+    });
+
+    document.getElementById('auth-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const username = document.getElementById('auth-username').value.trim() || 'M4_Player';
+      const email = document.getElementById('auth-email').value.trim() || 'player@m4games.io';
+      state.user = { username, email };
+      saveState();
+      updateAuthUI();
+      showToast(`Signed in as ${username}`);
+    });
+
+    document.getElementById('btn-logout').addEventListener('click', () => {
+      state.user = null;
+      saveState();
+      updateAuthUI();
+      showToast('Signed out of local profile');
+    });
+
+    // Footer Legal & Info Modals
+    document.addEventListener('click', (e) => {
+      const infoTrigger = e.target.closest('[data-info-modal]');
+      if (!infoTrigger) return;
+      e.preventDefault();
+      const key = infoTrigger.dataset.infoModal;
+      const content = INFO_MODAL_CONTENT[key];
+      if (!content) return;
+      document.getElementById('info-modal-title').textContent = content.title;
+      document.getElementById('info-modal-body').innerHTML = content.body;
+      document.getElementById('info-modal').classList.remove('hidden');
+    });
+
+    // Generic Modal Close Buttons & Backdrop Clicks
+    document.querySelectorAll('[data-close-modal]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.getElementById(btn.dataset.closeModal).classList.add('hidden');
+      });
+    });
+
+    document.querySelectorAll('.modal-overlay').forEach((overlay) => {
+      overlay.addEventListener('click', (e) => {
+        if (e.target === overlay) overlay.classList.add('hidden');
+      });
+    });
+  }
+})();
