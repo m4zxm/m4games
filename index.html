@@ -1,56 +1,637 @@
-<!doctype html>
-<html lang="en" data-theme="dark">
+<!DOCTYPE html>
+<html lang="en" data-theme="obsidian">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>M4 GAMES</title>
-<meta name="description" content="M4 GAMES: a premium game library preparing for launch.">
-<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="styles.css">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="M4 GAMES — Next-Generation Monochrome Gaming Platform. Explore upcoming titles, originals, and multiplayer experiences." />
+  <title>M4 GAMES — Premium Gaming Platform</title>
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
-<!-- Shared mascot symbol: used in header, footer, loader. Same artwork as assets/logo-icon.svg -->
-<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="m4" viewBox="0 0 120 100"><path d="M14 62C10 40 28 28 44 30L40 12 58 26 70 6 78 28 98 18 92 40C108 46 112 66 98 80 86 92 38 94 24 82 18 76 15 70 14 62Z" fill="#0a0a0c" stroke="#8a8f98" stroke-width="4" stroke-linejoin="round"/><ellipse cx="45" cy="60" rx="6" ry="9" fill="#fff"/><ellipse cx="72" cy="58" rx="7" ry="10" fill="#fff"/></symbol></svg>
-
-<div id="loader"><svg class="mascot"><use href="#m4"/></svg><b>M4 GAMES</b></div>
-
-<header class="bar glass">
-  <button class="ic" id="menuBtn" aria-label="Open menu">☰</button>
-  <a href="#/" class="brand"><svg class="mascot"><use href="#m4"/></svg><b>M4 GAMES</b></a>
-  <div class="search">
-    <input id="q" type="search" placeholder="Search games, genres, tags" autocomplete="off" aria-label="Search">
-    <button class="ic sm" id="qClear" aria-label="Clear search" hidden>✕</button>
-    <div id="sugg" class="glass" hidden></div>
+  <!-- Animated M4 GAMES Boot / Loading Screen -->
+  <div id="loader-screen" class="loader-screen" role="status" aria-label="Loading M4 GAMES">
+    <div class="loader-ambient"></div>
+    <div class="loader-content">
+      <div class="loader-logo-ring">
+        <img
+          src="./logo-icon.svg"
+          onerror="this.onerror=null; this.src='./logo-icon.png';"
+          alt="M4 GAMES Mascot"
+          class="loader-mascot"
+        />
+      </div>
+      <div class="loader-brand">M4 GAMES</div>
+      <div class="loader-bar-track">
+        <div class="loader-bar-fill"></div>
+      </div>
+      <p class="loader-status">INITIALIZING PLATFORM...</p>
+    </div>
   </div>
-  <nav id="nav">
-    <a href="#/">Home</a><a href="#/list/new">New Releases</a><a href="#/list/trending">Trending</a><a href="#/list/top">Top Rated</a><a href="#/list/multi">Multiplayer</a><a href="#/cats">Categories</a><a href="#/random">Random Game</a>
-  </nav>
-  <div class="tools">
-    <button class="ic" id="themeBtn" aria-label="Switch theme"></button>
-    <select id="lang" aria-label="Language"><option>English</option><option>Español</option><option>हिन्दी</option><option>Français</option><option>Deutsch</option><option>Português</option></select>
-    <a class="ic" href="#/list/favs" aria-label="Favorites">♥<span id="favCount">0</span></a>
-    <a class="ic" href="#/profile" aria-label="Profile" id="avatarBtn"></a>
+
+  <!-- Ambient Silver Particles / Glow Background -->
+  <div class="ambient-canvas" aria-hidden="true">
+    <div class="ambient-orb orb-1"></div>
+    <div class="ambient-orb orb-2"></div>
   </div>
-</header>
 
-<div class="shell">
-  <aside id="side" class="glass"></aside>
-  <div id="scrim"></div>
-  <main id="view" tabindex="-1"></main>
-</div>
+  <!-- Sticky Top Navigation Header -->
+  <header class="site-header" id="site-header">
+    <div class="header-left">
+      <button
+        id="sidebar-toggle"
+        class="icon-btn hamburger-btn"
+        aria-label="Toggle navigation sidebar"
+        aria-expanded="true"
+        title="Toggle Sidebar"
+      >
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <line x1="3" y1="6" x2="21" y2="6"></line>
+          <line x1="3" y1="12" x2="21" y2="12"></line>
+          <line x1="3" y1="18" x2="21" y2="18"></line>
+        </svg>
+      </button>
 
-<footer class="glass">
-  <div class="fgrid">
-    <div><a href="#/" class="brand"><svg class="mascot"><use href="#m4"/></svg><b>M4 GAMES</b></a><p>A game library preparing for launch. Everything here is a frontend demo.</p></div>
-    <div><h4>Company</h4><a href="#/page/about">About Us</a><a href="#/page/contact">Contact</a><a href="#/submit">Submit a Game</a><a href="#/page/faq">FAQ</a></div>
-    <div><h4>Popular categories</h4><a href="#/cat/Action">Action</a><a href="#/cat/Puzzle">Puzzle</a><a href="#/cat/RPG">RPG</a><a href="#/cat/Strategy">Strategy</a></div>
-    <div><h4>Legal</h4><a href="#/page/privacy">Privacy Policy</a><a href="#/page/terms">Terms of Service</a><a href="#/page/safe">Safe Gaming Guidelines</a></div>
+      <a href="#home" class="brand-logo-link" id="brand-home-btn" aria-label="M4 GAMES Home">
+        <img
+          src="./logo-full.svg"
+          onerror="this.onerror=null; this.src='./logo-full.png';"
+          alt="M4 GAMES"
+          class="logo-full-img"
+        />
+        <img
+          src="./logo-icon.svg"
+          onerror="this.onerror=null; this.src='./logo-icon.png';"
+          alt="M4 GAMES"
+          class="logo-icon-img"
+        />
+      </a>
+    </div>
+
+    <!-- Search Bar -->
+    <div class="header-center">
+      <div class="search-wrapper" id="search-wrapper">
+        <svg class="search-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="11" cy="11" r="8"></circle>
+          <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+        </svg>
+        <input
+          type="text"
+          id="global-search-input"
+          class="search-input"
+          placeholder="Search games, genres, or M4 Originals..."
+          autocomplete="off"
+          aria-label="Search games and categories"
+        />
+        <button id="search-clear-btn" class="search-clear-btn hidden" aria-label="Clear search" title="Clear search">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+        <kbd class="search-shortcut">/</kbd>
+      </div>
+    </div>
+
+    <!-- Header Right Actions -->
+    <div class="header-right">
+      <button class="header-action-btn" id="btn-friends" aria-label="Friends" title="Friends & Squads">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+          <circle cx="9" cy="7" r="4"></circle>
+          <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+          <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+        </svg>
+        <span class="action-label">Friends</span>
+      </button>
+
+      <button class="header-action-btn" id="btn-my-games" aria-label="My Games" title="My Games & Favourites">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>
+        </svg>
+        <span class="action-label">My Games</span>
+        <span class="badge-count" id="fav-badge-count">0</span>
+      </button>
+
+      <div class="dropdown-anchor">
+        <button class="header-action-btn" id="btn-notifications" aria-label="Notifications" title="Notifications">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
+            <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+          </svg>
+          <span class="notif-dot" id="notif-dot"></span>
+        </button>
+
+        <!-- Notifications Popover -->
+        <div class="popover-panel hidden" id="notifications-popover" role="region" aria-label="Notifications">
+          <div class="popover-header">
+            <h3>Notifications</h3>
+            <button class="text-link-btn" id="mark-all-read-btn">Mark all read</button>
+          </div>
+          <div class="popover-body" id="notifications-list"></div>
+        </div>
+      </div>
+
+      <!-- Preferences / Settings Button -->
+      <div class="dropdown-anchor">
+        <button class="header-action-btn" id="btn-settings" aria-label="Platform Preferences" title="Theme & Language">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+          </svg>
+        </button>
+
+        <div class="popover-panel hidden" id="settings-popover" role="region" aria-label="Theme and Language">
+          <div class="popover-header">
+            <h3>Platform Settings</h3>
+          </div>
+          <div class="popover-body settings-body">
+            <div class="setting-group">
+              <label class="setting-label">Monochrome Contrast</label>
+              <div class="segmented-control" id="theme-selector">
+                <button class="seg-btn active" data-theme-val="obsidian">Obsidian</button>
+                <button class="seg-btn" data-theme-val="carbon">Carbon</button>
+                <button class="seg-btn" data-theme-val="silver-edge">High-Silver</button>
+              </div>
+            </div>
+            <div class="setting-group">
+              <label class="setting-label" for="language-select">Display Language</label>
+              <select id="language-select" class="dark-select">
+                <option value="EN">English (Global)</option>
+                <option value="ES">Español</option>
+                <option value="DE">Deutsch</option>
+                <option value="FR">Français</option>
+                <option value="JP">日本語</option>
+                <option value="HI">हिन्दी</option>
+              </select>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Auth / Profile Trigger -->
+      <button class="btn-primary-pill" id="btn-auth-profile">
+        <span id="auth-btn-text">Log In</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Mobile Sidebar Backdrop -->
+  <div class="sidebar-backdrop hidden" id="sidebar-backdrop"></div>
+
+  <!-- Main Workspace Layout -->
+  <div class="app-shell">
+    <!-- Collapsible Left Sidebar -->
+    <aside class="left-sidebar" id="left-sidebar" aria-label="Main Navigation">
+      <div class="sidebar-scroll">
+        <nav class="sidebar-group">
+          <ul class="nav-list" id="main-nav-list">
+            <li><button class="nav-item active" data-nav="home"><span class="nav-ico">⌂</span><span class="nav-text">Home</span></button></li>
+            <li><button class="nav-item" data-nav="recent"><span class="nav-ico">◷</span><span class="nav-text">Recently Played</span></button></li>
+            <li><button class="nav-item" data-nav="new"><span class="nav-ico">✦</span><span class="nav-text">New</span></button></li>
+            <li><button class="nav-item" data-nav="hot"><span class="nav-ico">▲</span><span class="nav-text">Hot Games</span></button></li>
+            <li><button class="nav-item" data-nav="updated"><span class="nav-ico">↻</span><span class="nav-text">Updated</span></button></li>
+            <li><button class="nav-item" data-nav="originals"><span class="nav-ico">◈</span><span class="nav-text">M4 Originals</span></button></li>
+            <li><button class="nav-item" data-nav="multiplayer"><span class="nav-ico">❖</span><span class="nav-text">Multiplayer</span></button></li>
+            <li><button class="nav-item" data-nav="leaderboards"><span class="nav-ico">♛</span><span class="nav-text">Leaderboards</span></button></li>
+          </ul>
+        </nav>
+
+        <div class="sidebar-divider"></div>
+
+        <nav class="sidebar-group">
+          <div class="sidebar-section-title">CATEGORIES</div>
+          <ul class="nav-list" id="category-nav-list">
+            <!-- Populated dynamically by app.js with all 18 required categories -->
+          </ul>
+        </nav>
+      </div>
+    </aside>
+
+    <!-- Main Content Viewport -->
+    <main class="main-viewport" id="main-viewport">
+      <!-- Dynamic Filter / Search Bar (Shown when searching or filtering by category/nav) -->
+      <section id="filter-view" class="filter-view hidden" aria-live="polite">
+        <div class="filter-toolbar">
+          <div class="filter-title-block">
+            <button class="btn-ghost-sm" id="btn-back-home-filter">← Home</button>
+            <h1 id="filter-heading" class="section-heading-lg">All Games</h1>
+            <span id="filter-count-pill" class="count-pill">0 Titles</span>
+          </div>
+
+          <div class="filter-controls">
+            <select id="filter-category-select" class="dark-select" aria-label="Filter by category">
+              <option value="ALL">All Categories</option>
+            </select>
+
+            <select id="filter-tag-select" class="dark-select" aria-label="Filter by tag">
+              <option value="ALL">All Releases</option>
+              <option value="originals">M4 Originals</option>
+              <option value="hot">Hot Games</option>
+              <option value="new">New Releases</option>
+              <option value="multiplayer">Multiplayer</option>
+            </select>
+
+            <select id="sort-select" class="dark-select" aria-label="Sort games">
+              <option value="featured">Sort: Featured</option>
+              <option value="popular">Sort: Most Popular</option>
+              <option value="az">Sort: A – Z</option>
+              <option value="za">Sort: Z – A</option>
+            </select>
+
+            <button class="btn-outline-sm" id="btn-reset-filters">Reset</button>
+          </div>
+        </div>
+
+        <div id="filtered-games-grid" class="games-grid standard-grid"></div>
+
+        <!-- Attractive No-Results Screen -->
+        <div id="no-results-panel" class="no-results-panel hidden">
+          <img
+            src="./logo-icon.svg"
+            onerror="this.onerror=null; this.src='./logo-icon.png';"
+            alt="M4 GAMES"
+            class="no-results-mascot"
+          />
+          <h2>No Matching Titles Found</h2>
+          <p>We couldn't find any upcoming games matching your current search or filter criteria.</p>
+          <button class="btn-primary-pill" id="btn-clear-empty-search">Clear Search & Filters</button>
+        </div>
+      </section>
+
+      <!-- Leaderboards Dedicated View -->
+      <section id="leaderboards-view" class="leaderboards-view hidden">
+        <div class="filter-toolbar">
+          <div class="filter-title-block">
+            <button class="btn-ghost-sm" id="btn-back-home-lb">← Home</button>
+            <h1 class="section-heading-lg">Global Leaderboards</h1>
+            <span class="status-pill-preview">SEASON 0 — PREVIEW</span>
+          </div>
+        </div>
+        <div class="glass-panel leaderboard-notice">
+          <p><strong>Pre-Launch Standings Preview:</strong> Global competitive rankings will go live simultaneously with our first playable M4 Originals release. Reserve your gamertag now to lock in Founder status.</p>
+        </div>
+        <div class="glass-panel table-container">
+          <table class="mono-table">
+            <thead>
+              <tr>
+                <th>Rank</th>
+                <th>Player</th>
+                <th>Division</th>
+                <th>Anticipated Title</th>
+                <th>Founder Points</th>
+              </tr>
+            </thead>
+            <tbody id="leaderboard-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Default Full Homepage View -->
+      <div id="homepage-view" class="homepage-view">
+        <!-- 1. Featured Category Carousel (Inspired by top pill cards in reference) -->
+        <section class="category-carousel-section reveal-section" aria-label="Featured Categories">
+          <div class="carousel-wrapper">
+            <button class="carousel-arrow prev" id="cat-prev" aria-label="Scroll categories left">‹</button>
+            <div class="category-track" id="category-carousel-track"></div>
+            <button class="carousel-arrow next" id="cat-next" aria-label="Scroll categories right">›</button>
+          </div>
+        </section>
+
+        <!-- 2. Promotional Hero Banner Carousel -->
+        <section class="hero-section reveal-section" aria-label="Featured Showcase">
+          <div class="hero-slider" id="hero-slider">
+            <div class="hero-slides" id="hero-slides"></div>
+            <button class="hero-nav-btn prev" id="hero-prev" aria-label="Previous slide">‹</button>
+            <button class="hero-nav-btn next" id="hero-next" aria-label="Next slide">›</button>
+            <div class="hero-dots" id="hero-dots"></div>
+          </div>
+        </section>
+
+        <!-- 3. Top Games (Asymmetric Hero Bento Grid inspired by reference layout) -->
+        <section class="game-row-section reveal-section" data-section="top">
+          <div class="section-header">
+            <div class="section-title-wrap">
+              <h2 class="section-title">Top Games</h2>
+              <span class="section-tag">CURATED SELECTION</span>
+            </div>
+            <button class="view-more-link" data-viewall="hot">View all ›</button>
+          </div>
+          <div class="top-bento-grid" id="grid-top-games"></div>
+        </section>
+
+        <!-- 4. Featured Games -->
+        <section class="game-row-section reveal-section" data-section="featured">
+          <div class="section-header">
+            <div class="section-title-wrap">
+              <h2 class="section-title">Featured Games</h2>
+            </div>
+            <button class="view-more-link" data-viewall="ALL">View all ›</button>
+          </div>
+          <div class="games-grid standard-grid" id="grid-featured-games"></div>
+        </section>
+
+        <!-- 5. M4 Originals (Exclusive Highlight Row) -->
+        <section class="game-row-section originals-showcase reveal-section" data-section="originals">
+          <div class="section-header">
+            <div class="section-title-wrap">
+              <img
+                src="./logo-icon.svg"
+                onerror="this.onerror=null; this.src='./logo-icon.png';"
+                alt=""
+                class="inline-mascot-badge"
+              />
+              <h2 class="section-title">M4 Originals</h2>
+              <span class="section-tag">EXCLUSIVE STUDIO</span>
+            </div>
+            <button class="view-more-link" data-viewall="originals">View all ›</button>
+          </div>
+          <div class="games-grid originals-grid" id="grid-originals-games"></div>
+        </section>
+
+        <!-- 6. Trending Games -->
+        <section class="game-row-section reveal-section" data-section="trending">
+          <div class="section-header">
+            <div class="section-title-wrap">
+              <h2 class="section-title">Trending Games</h2>
+            </div>
+            <button class="view-more-link" data-viewall="hot">View all ›</button>
+          </div>
+          <div class="games-grid standard-grid" id="grid-trending-games"></div>
+        </section>
+
+        <!-- 7. New Releases -->
+        <section class="game-row-section reveal-section" data-section="new">
+          <div class="section-header">
+            <div class="section-title-wrap">
+              <h2 class="section-title">New Releases</h2>
+              <span class="section-tag">UPCOMING</span>
+            </div>
+            <button class="view-more-link" data-viewall="new">View all ›</button>
+          </div>
+          <div class="games-grid standard-grid" id="grid-new-games"></div>
+        </section>
+
+        <!-- 8. Recently Added -->
+        <section class="game-row-section reveal-section" data-section="recent-added">
+          <div class="section-header">
+            <div class="section-title-wrap">
+              <h2 class="section-title">Recently Added</h2>
+            </div>
+            <button class="view-more-link" data-viewall="updated">View all ›</button>
+          </div>
+          <div class="games-grid standard-grid" id="grid-recently-added"></div>
+        </section>
+
+        <!-- 9. Multiplayer Games -->
+        <section class="game-row-section reveal-section" data-section="multiplayer">
+          <div class="section-header">
+            <div class="section-title-wrap">
+              <h2 class="section-title">Multiplayer Games</h2>
+            </div>
+            <button class="view-more-link" data-viewall="multiplayer">View all ›</button>
+          </div>
+          <div class="games-grid standard-grid" id="grid-multiplayer-games"></div>
+        </section>
+
+        <!-- 10. Most Popular -->
+        <section class="game-row-section reveal-section" data-section="popular">
+          <div class="section-header">
+            <div class="section-title-wrap">
+              <h2 class="section-title">Most Popular</h2>
+            </div>
+            <button class="view-more-link" data-viewall="hot">View all ›</button>
+          </div>
+          <div class="games-grid standard-grid" id="grid-popular-games"></div>
+        </section>
+
+        <!-- 11. Recommended Games -->
+        <section class="game-row-section reveal-section" data-section="recommended">
+          <div class="section-header">
+            <div class="section-title-wrap">
+              <h2 class="section-title">Recommended For You</h2>
+            </div>
+            <button class="view-more-link" data-viewall="ALL">View all ›</button>
+          </div>
+          <div class="games-grid standard-grid" id="grid-recommended-games"></div>
+        </section>
+
+        <!-- 12. Browse All Games -->
+        <section class="game-row-section reveal-section" data-section="browse-all">
+          <div class="section-header">
+            <div class="section-title-wrap">
+              <h2 class="section-title">Browse All Games</h2>
+              <span class="count-pill" id="total-catalog-pill">24 Titles</span>
+            </div>
+            <button class="btn-outline-sm" id="btn-open-full-catalog">Filter & Sort Catalog</button>
+          </div>
+          <div class="games-grid standard-grid" id="grid-browse-all"></div>
+        </section>
+      </div>
+
+      <!-- Professional Footer -->
+      <footer class="site-footer">
+        <div class="footer-top">
+          <div class="footer-brand-col">
+            <img
+              src="./logo-full.svg"
+              onerror="this.onerror=null; this.src='./logo-full.png';"
+              alt="M4 GAMES"
+              class="footer-logo"
+            />
+            <p class="footer-tagline">
+              Next-generation browser and cloud gaming platform engineered in monochrome precision. Built for instant play, zero clutter, and pure performance.
+            </p>
+            <div class="social-links" aria-label="M4 GAMES Social Channels">
+              <a href="#social-x" class="social-btn" data-info-modal="social" aria-label="X / Twitter">X</a>
+              <a href="#social-discord" class="social-btn" data-info-modal="social" aria-label="Discord">DC</a>
+              <a href="#social-youtube" class="social-btn" data-info-modal="social" aria-label="YouTube">YT</a>
+              <a href="#social-github" class="social-btn" data-info-modal="social" aria-label="Instagram">IG</a>
+            </div>
+          </div>
+
+          <div class="footer-links-grid">
+            <div class="footer-col">
+              <h4>Platform</h4>
+              <ul>
+                <li><button class="footer-link" data-info-modal="about">About Us</button></li>
+                <li><button class="footer-link" data-info-modal="submit">Submit a Game</button></li>
+                <li><button class="footer-link" data-info-modal="faq">FAQ</button></li>
+                <li><button class="footer-link" data-info-modal="contact">Contact</button></li>
+              </ul>
+            </div>
+
+            <div class="footer-col">
+              <h4>Legal & Safety</h4>
+              <ul>
+                <li><button class="footer-link" data-info-modal="privacy">Privacy Policy</button></li>
+                <li><button class="footer-link" data-info-modal="terms">Terms of Service</button></li>
+                <li><button class="footer-link" data-info-modal="safety">Safe Gaming Guidelines</button></li>
+              </ul>
+            </div>
+          </div>
+        </div>
+
+        <div class="footer-bottom">
+          <span>&copy; 2026 M4 GAMES. All rights reserved. All titles shown are currently in pre-launch development.</span>
+          <span class="footer-status"><span class="pulse-dot"></span> Platform Status: Pre-Launch Showcase</span>
+        </div>
+      </footer>
+    </main>
   </div>
-  <div class="fbase"><span>© 2026 M4 GAMES. All rights reserved.</span><button class="btn" id="toTop">Back to top</button></div>
-</footer>
 
-<div id="modal" hidden></div>
-<div id="toasts" aria-live="polite"></div>
-<script src="app.js"></script>
+  <!-- MODAL 1: Game Details & COMING SOON Modal -->
+  <div class="modal-overlay hidden" id="game-detail-modal" role="dialog" aria-modal="true" aria-labelledby="modal-game-title">
+    <div class="modal-card game-detail-card">
+      <button class="modal-close-btn" id="close-game-modal" aria-label="Close game details">✕</button>
+      <div class="game-detail-media">
+        <img id="modal-game-img" src="" alt="" />
+        <div class="modal-media-overlay">
+          <span class="coming-soon-banner-badge">COMING SOON</span>
+        </div>
+      </div>
+      <div class="game-detail-body">
+        <div class="game-detail-meta">
+          <span id="modal-game-category" class="meta-pill">Category</span>
+          <span id="modal-game-tag" class="meta-pill outline">M4 Showcase</span>
+        </div>
+        <h2 id="modal-game-title" class="modal-game-title">Game Title</h2>
+        <p id="modal-game-desc" class="modal-game-desc">Game description goes here.</p>
+
+        <div class="coming-soon-callout">
+          <div class="callout-icon">⏳</div>
+          <div>
+            <strong>COMING SOON — IN ACTIVE DEVELOPMENT</strong>
+            <p>This title is not playable yet. Add it to your Wishlist to get notified the moment M4 GAMES launches early access.</p>
+          </div>
+        </div>
+
+        <div class="modal-actions-row">
+          <button class="btn-primary-pill" id="modal-fav-btn">
+            <span id="modal-fav-icon">♡</span> <span id="modal-fav-label">Add to Wishlist</span>
+          </button>
+          <button class="btn-outline-pill" id="modal-back-btn">Back to Games</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 2: Friends & Squads Drawer Modal -->
+  <div class="modal-overlay hidden" id="friends-modal" role="dialog" aria-modal="true" aria-labelledby="friends-modal-title">
+    <div class="modal-card standard-modal">
+      <button class="modal-close-btn" data-close-modal="friends-modal" aria-label="Close">✕</button>
+      <div class="modal-header-block">
+        <h2 id="friends-modal-title">Friends & Squads</h2>
+        <span class="status-pill-preview">SOCIAL PREVIEW</span>
+      </div>
+      <p class="modal-subtext">Live cross-game invites and party chat will activate when multiplayer servers launch. Below is a preview of your social hub.</p>
+      <div class="friends-invite-box">
+        <input type="text" id="friend-search-input" class="dark-input" placeholder="Enter M4 Gamertag (e.g. Shadow#0404)" />
+        <button class="btn-primary-sm" id="btn-send-friend-req">Send Invite</button>
+      </div>
+      <div class="friends-list" id="friends-list-container"></div>
+    </div>
+  </div>
+
+  <!-- MODAL 3: My Games & Recently Viewed Collection -->
+  <div class="modal-overlay hidden" id="my-games-modal" role="dialog" aria-modal="true" aria-labelledby="mygames-modal-title">
+    <div class="modal-card wide-modal">
+      <button class="modal-close-btn" data-close-modal="my-games-modal" aria-label="Close">✕</button>
+      <div class="modal-header-block">
+        <h2 id="mygames-modal-title">My Games Collection</h2>
+        <div class="segmented-control" id="mygames-tabs">
+          <button class="seg-btn active" data-tab="favourites">Favourites (<span id="tab-fav-count">0</span>)</button>
+          <button class="seg-btn" data-tab="recent">Recently Viewed (<span id="tab-rec-count">0</span>)</button>
+        </div>
+      </div>
+      <div id="mygames-content" class="mygames-grid"></div>
+    </div>
+  </div>
+
+  <!-- MODAL 4: Log In / Register / Profile Modal -->
+  <div class="modal-overlay hidden" id="auth-modal" role="dialog" aria-modal="true" aria-labelledby="auth-modal-title">
+    <div class="modal-card standard-modal">
+      <button class="modal-close-btn" data-close-modal="auth-modal" aria-label="Close">✕</button>
+
+      <!-- Logged Out View -->
+      <div id="auth-logged-out-view">
+        <div class="auth-logo-header">
+          <img
+            src="./logo-icon.svg"
+            onerror="this.onerror=null; this.src='./logo-icon.png';"
+            alt="M4 GAMES"
+            class="auth-mascot"
+          />
+          <h2 id="auth-modal-title">M4 GAMES Account</h2>
+          <p class="modal-subtext">Local demo profile — save your wishlist and preferences locally before global launch.</p>
+        </div>
+
+        <div class="segmented-control full-width" id="auth-mode-tabs">
+          <button class="seg-btn active" data-auth-mode="login">Log In</button>
+          <button class="seg-btn" data-auth-mode="register">Create Account</button>
+        </div>
+
+        <form id="auth-form" class="auth-form">
+          <div class="form-field" id="username-field-group">
+            <label for="auth-username">Gamertag</label>
+            <input type="text" id="auth-username" class="dark-input" placeholder="e.g. M4_Striker" required />
+          </div>
+          <div class="form-field">
+            <label for="auth-email">Email Address</label>
+            <input type="email" id="auth-email" class="dark-input" placeholder="player@m4games.io" required />
+          </div>
+          <div class="form-field">
+            <label for="auth-password">Password</label>
+            <input type="password" id="auth-password" class="dark-input" placeholder="••••••••" required />
+          </div>
+          <button type="submit" class="btn-primary-pill full-width" id="auth-submit-btn">Continue to M4 GAMES</button>
+        </form>
+      </div>
+
+      <!-- Logged In Profile View -->
+      <div id="auth-logged-in-view" class="hidden">
+        <div class="profile-banner">
+          <div class="profile-avatar" id="profile-avatar-initial">M4</div>
+          <div>
+            <h2 id="profile-display-name">Player</h2>
+            <p id="profile-display-email" class="modal-subtext">player@m4games.io</p>
+            <span class="status-pill-preview">FOUNDER TIER • LOCAL DEMO</span>
+          </div>
+        </div>
+        <div class="profile-stats-row">
+          <div class="stat-box">
+            <span class="stat-num" id="profile-fav-stat">0</span>
+            <span class="stat-lbl">Wishlisted</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-num" id="profile-rec-stat">0</span>
+            <span class="stat-lbl">Inspected</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-num">0</span>
+            <span class="stat-lbl">Played (Soon)</span>
+          </div>
+        </div>
+        <button class="btn-outline-pill full-width" id="btn-logout">Sign Out</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 5: Footer Info / Submit Game / Legal Modal -->
+  <div class="modal-overlay hidden" id="info-modal" role="dialog" aria-modal="true" aria-labelledby="info-modal-title">
+    <div class="modal-card standard-modal">
+      <button class="modal-close-btn" data-close-modal="info-modal" aria-label="Close">✕</button>
+      <h2 id="info-modal-title" class="info-modal-heading">Information</h2>
+      <div id="info-modal-body" class="info-modal-body"></div>
+    </div>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <script src="./app.js"></script>
 </body>
 </html>
