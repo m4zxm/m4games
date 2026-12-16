@@ -1,0 +1,180 @@
+'use strict';
+/* M4 GAMES frontend prototype. All data is demo data stored in localStorage.
+   Backend hooks for later: store.load/save (accounts, profiles), GAMES (game API),
+   reviews/leaderboard/submissions (server endpoints), launch() (game hosting). */
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmt = n => n >= 1000 ? (n / 1000).toFixed(1) + 'K' : n;
+
+/* ---------- Storage ---------- */
+const store = {
+  d: { theme: 'dark', fav: [], recent: [], hist: [], name: 'Player', av: 0, xp: 0, cats: [], pages: [], reviews: {}, subs: [], lang: 'English' },
+  load() { try { Object.assign(this.d, JSON.parse(localStorage.getItem('m4') || '{}')); } catch (e) { } },
+  save() { try { localStorage.setItem('m4', JSON.stringify(this.d)); } catch (e) { } }
+};
+store.load();
+const S = store.d;
+
+/* ---------- Demo data (fictional games) ---------- */
+const CATS = ['Action', 'Adventure', 'Arcade', 'Battle Royale', 'Board & Card', 'Car & Racing', 'Casual', 'Clicker & Idle', 'Co-op', 'Driving', 'Educational', 'Escape', 'Fighting', 'FPS / Shooter', 'Horror', 'IO Games', 'Multiplayer', 'Music & Rhythm', 'Platformer', 'Puzzle', 'Retro / Pixel Art', 'RPG', 'Simulation', 'Sports', 'Strategy', 'Tower Defense', '2-Player'];
+const RAW = [ // title, category, tags, flags (N new, H hot, T top, M mobile, 2 two-player, P multiplayer), rating, plays
+  ['Lumen Drift', 'Car & Racing', 'racing,neon,time-trial', 'NHM', 4.6, 18400], ['Hollow Bastion', 'Tower Defense', 'strategy,waves,defense', 'HT', 4.7, 22100],
+  ['Pixel Reverie', 'Retro / Pixel Art', 'retro,exploration,chiptune', 'TM', 4.5, 9800], ['Ash Circuit', 'Action', 'combat,roguelike,fast', 'H', 4.4, 15300],
+  ['Quiet Orbit', 'Puzzle', 'physics,calm,logic', 'TM', 4.8, 26700], ['Vector Siege', 'FPS / Shooter', 'arena,tactical,squad', 'PH', 4.3, 31200],
+  ['Nimbus Keep', 'RPG', 'fantasy,story,quests', 'N', 4.6, 7200], ['Tidebreak', 'Battle Royale', 'survival,squad,island', 'PN', 4.2, 12900],
+  ['Cobalt Rhythm', 'Music & Rhythm', 'beats,combo,electronic', 'M', 4.5, 11000], ['Duel Protocol', '2-Player', 'versus,local,quick', '2P', 4.4, 8400],
+  ['Mirage Express', 'Platformer', 'speedrun,precision,desert', 'NM', 4.5, 6100], ['Grid Harbor', 'Simulation', 'city,builder,relaxing', 'T', 4.7, 19800],
+  ['Static Manor', 'Horror', 'atmospheric,mystery,dark', 'H', 4.3, 13500], ['Ember Clicker', 'Clicker & Idle', 'idle,upgrades,casual', 'M', 4.1, 20400],
+  ['Kingmaker Gambit', 'Board & Card', 'cards,tactics,duel', '2P', 4.6, 9100], ['Skyline Ascent', 'Adventure', 'climbing,exploration,scenic', 'NT', 4.7, 8800]
+];
+/* Original generated thumbnails (inline SVG, no external images) */
+function art(i, w = 640, h = 360) {
+  const a = (i * 53) % 360, g1 = 30 + (i * 7) % 25, g2 = 8 + (i * 5) % 14;
+  let sh = '';
+  for (let k = 0; k < 6; k++) { const x = (i * 37 + k * 113) % w, y = (i * 29 + k * 71) % h, r = 30 + (k * 23 + i * 11) % 90; sh += k % 2 ? `<circle cx="${x}" cy="${y}" r="${r}" fill="none" stroke="rgba(255,255,255,.${2 + k})" stroke-width="2"/>` : `<rect x="${x - r / 2}" y="${y - r / 2}" width="${r}" height="${r}" rx="${r / 5}" fill="rgba(255,255,255,.0${3 + k})" transform="rotate(${a + k * 20} ${x} ${y})"/>`; }
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="hsl(${215 + i % 3 * 8},8%,${g1}%)"/><stop offset="1" stop-color="hsl(220,10%,${g2}%)"/></linearGradient></defs><rect width="${w}" height="${h}" fill="url(#g)"/>${sh}</svg>`;
+  return 'data:image/svg+xml,' + encodeURIComponent(svg);
+}
+const GAMES = RAW.map((r, i) => {
+  const tags = r[2].split(','), f = r[3], badges = [];
+  if (f.includes('N')) badges.push('NEW'); if (f.includes('H')) badges.push('HOT'); if (f.includes('T')) badges.push('TOP'); if (f.includes('M')) badges.push('MOBILE'); if (f.includes('2')) badges.push('2P');
+  return { id: i, t: r[0], cat: r[1], tags, badges, r: r[4], p: r[5], mp: f.includes('P') || f.includes('2'), mob: f.includes('M'), isNew: f.includes('N'), img: art(i), date: `2026-0${1 + i % 9}-1${i % 9}`, desc: `${r[0]} is a concept ${r[1].toLowerCase()} game built around ${tags[0]} and ${tags[1]}. It is a placeholder entry while M4 GAMES prepares its first launches.` };
+});
+const g = id => GAMES[+id];
+const LISTS = {
+  new: ['New Releases', () => GAMES.filter(x => x.isNew)], trending: ['Trending Now', () => [...GAMES].sort((a, b) => b.p - a.p)], top: ['Top Rated', () => [...GAMES].sort((a, b) => b.r - a.r)],
+  multi: ['Multiplayer Games', () => GAMES.filter(x => x.mp)], recent: ['Recently Played', () => S.recent.map(g)], continue: ['Continue Playing', () => S.recent.slice(0, 4).map(g)],
+  favs: ['Favorites', () => S.fav.map(g)], rec: ['Recommended For You', () => { const c = S.recent.length ? g(S.recent[0]).cat : null; return [...GAMES].sort((a, b) => (b.cat === c) - (a.cat === c) || b.r - a.r); }]
+};
+const AVATARS = ['◐', '◆', '▲', '●', '■', '✦'];
+const BAD = /\b(fuck|shit|bitch|asshole|cunt)\b/i, SPAM = /(https?:\/\/|www\.)|(.)\2{6,}/i;
+
+/* ---------- UI helpers ---------- */
+function toast(m) { const t = document.createElement('div'); t.className = 'toast glass'; t.textContent = m; $('#toasts').append(t); setTimeout(() => t.remove(), 2600); }
+function modal(html) { const m = $('#modal'); m.innerHTML = `<div class="mbox glass" role="dialog" aria-modal="true"><button class="ic sm x" data-close aria-label="Close">✕</button>${html}</div>`; m.hidden = false; $('[data-close]', m).focus(); }
+const closeModal = () => { $('#modal').hidden = true; $('#modal').innerHTML = ''; };
+const gain = n => { S.xp += n; store.save(); };
+const level = () => Math.floor(S.xp / 100) + 1;
+const stars = n => '★'.repeat(Math.round(n)) + '☆'.repeat(5 - Math.round(n));
+const card = (x, rank) => `<article class="card" tabindex="0" data-open="${x.id}"><div class="th"><img loading="lazy" alt="${esc(x.t)} thumbnail" src="${x.img}"><div class="bd">${x.badges.map(b => `<i>${b}</i>`).join('')}</div>${rank != null ? `<span class="rank">#${rank + 1}</span>` : ''}<button class="fav ${S.fav.includes(x.id) ? 'on' : ''}" data-fav="${x.id}" aria-label="Toggle favorite">♥</button></div><h3>${esc(x.t)}</h3><p>${x.cat} • ★ ${x.r} • ${fmt(x.p)} plays</p></article>`;
+const rail = (title, list, ranked, link) => `<h2>${title} <span class="demo">demo data</span>${link ? `<a href="#/list/${link}">See all</a>` : ''}</h2>${list.length ? `<div class="rail">${list.slice(0, 5).map((x, i) => card(x, ranked ? i : null)).join('')}</div>` : '<p class="chip">Nothing here yet. Open or favorite a game to fill this row.</p>'}`;
+
+/* ---------- Views ---------- */
+let slide = 0, timer;
+const featured = () => GAMES.filter(x => x.isNew || x.badges.includes('TOP')).slice(0, 4);
+function hero() {
+  const f = featured(), x = f[slide % f.length];
+  return `<section class="hero"><img alt="" src="${art(x.id, 1280, 560)}"><div class="in glass"><div class="chips"><span class="chip">Featured</span><span class="chip">${x.cat}</span>${x.badges.slice(0, 2).map(b => `<span class="chip">${b}</span>`).join('')}</div><h1>${esc(x.t)}</h1><p>${esc(x.desc)}</p><button class="btn pri" data-play="${x.id}">▶ Play Now</button> <button class="btn" data-open="${x.id}">Details</button></div><div class="hnav"><button class="ic" data-slide="-1" aria-label="Previous">‹</button><button class="ic" data-slide="1" aria-label="Next">›</button></div></section>`;
+}
+const V = {
+  home: () => hero() + rail('Recently Played', LISTS.recent[1]().slice(0, 5), 0, 'recent') + rail('Trending Now', LISTS.trending[1](), 1, 'trending') + rail('New Releases', LISTS.new[1](), 0, 'new') + rail('Top Rated', LISTS.top[1](), 0, 'top') + rail('Multiplayer Games', LISTS.multi[1](), 0, 'multi') + rail('Recommended For You', LISTS.rec[1](), 0, 'rec'),
+  list(key, q) {
+    let title, list; const sort = q.get('sort') || 'default';
+    if (key === 'search') { const s = (q.get('q') || '').toLowerCase(); title = `Results for “${esc(q.get('q') || '')}”`; list = GAMES.filter(x => [x.t, x.cat, ...x.tags].join(' ').toLowerCase().includes(s)); }
+    else if (key.startsWith('cat:')) { title = key.slice(4); list = GAMES.filter(x => x.cat === title || (title === 'Multiplayer' && x.mp) || (title === '2-Player' && x.badges.includes('2P'))); }
+    else [title, list] = [LISTS[key][0], LISTS[key][1]()];
+    if (sort === 'rating') list = [...list].sort((a, b) => b.r - a.r); if (sort === 'name') list = [...list].sort((a, b) => a.t.localeCompare(b.t)); if (sort === 'plays') list = [...list].sort((a, b) => b.p - a.p);
+    return `<h2><span>${title}</span><select class="f" id="sort" style="width:auto"><option value="default">Sort: Featured</option><option value="rating">Top rated</option><option value="plays">Most played</option><option value="name">A to Z</option></select></h2>${list.length ? `<div class="rail">${list.map(x => card(x)).join('')}</div>` : '<div class="panel glass">No games found. Try another search or category.</div>'}`;
+  },
+  cats: () => `<h2>Categories</h2><div class="ach">${CATS.map(c => `<a class="glass panel" style="margin:0;padding:14px" href="#/cat/${encodeURIComponent(c)}">${c}<small>${GAMES.filter(x => x.cat === c).length} demo games</small></a>`).join('')}</div>`,
+  game(id) {
+    const x = g(id); if (!x) return V.list('trending', new URLSearchParams());
+    const rv = (S.reviews[id] || []), sim = GAMES.filter(y => y.cat === x.cat && y.id !== x.id).concat(GAMES.filter(y => y.cat !== x.cat)).slice(0, 5);
+    return `<a href="#/" class="chip">‹ Back</a><div class="detail panel"><div><div class="th"><img alt="${esc(x.t)}" src="${art(x.id, 1280, 720)}"></div></div><div><div class="chips">${x.badges.map(b => `<span class="chip">${b}</span>`).join('')}</div><h1>${esc(x.t)}</h1><p style="color:var(--mut);margin:10px 0">${esc(x.desc)}</p><p>${stars(x.r)} ${x.r} <span class="demo">demo rating</span></p><div style="margin:16px 0;display:flex;gap:8px"><button class="btn pri" data-play="${x.id}">▶ Play Now</button><button class="btn" data-fav="${x.id}">${S.fav.includes(x.id) ? '♥ Favorited' : '♡ Favorite'}</button></div><div class="kv"><span>Developer</span><b>M4 Studio (concept)</b><span>Status</span><b>Coming soon</b><span>Genre</span><b>${x.cat}</b><span>Tags</span><b>${x.tags.join(', ')}</b><span>Devices</span><b>${x.mob ? 'Desktop, tablet, mobile' : 'Desktop, tablet'}</b><span>Controls</span><b>${x.mob ? 'Keyboard and mouse, or touch' : 'Keyboard and mouse'}</b><span>Plays</span><b>${fmt(x.p)} <span class="demo">demo</span></b></div></div></div>
+    <h2>Reviews <span class="demo">stored on this device only</span><select class="f" id="rsort" style="width:auto"><option value="new">Newest</option><option value="top">Top liked</option></select></h2><div class="panel glass"><form id="rform" data-id="${x.id}"><div class="stars" id="stars">${[1, 2, 3, 4, 5].map(n => `<button type="button" data-star="${n}" aria-label="${n} stars">★</button>`).join('')}</div><textarea id="rtext" rows="3" maxlength="400" placeholder="Share your thoughts" required></textarea><button class="btn pri" style="justify-self:start">Submit review</button></form><div id="revs">${revs(id, 'new')}</div></div>
+    <h2>Similar games</h2><div class="rail">${sim.map(y => card(y)).join('')}</div>`;
+  },
+  profile() {
+    const lv = level(), pct = S.xp % 100, A = achievements();
+    return `<h1>Player profile <span class="demo">frontend demo</span></h1><div class="panel glass"><div style="display:flex;gap:16px;align-items:center"><div style="width:64px;height:64px">${avatar()}</div><div style="flex:1"><b style="font-size:20px">${esc(S.name)}</b><div style="color:var(--mut)">Level ${lv} • ${S.xp} XP</div><div class="bar2" style="margin-top:8px"><i style="width:${pct}%"></i></div></div></div>
+    <form id="pform" style="margin-top:18px"><label>Display name<input id="pname" maxlength="20" value="${esc(S.name)}"></label><div class="av" id="avs">${AVATARS.map((a, i) => `<button type="button" data-av="${i}" class="${S.av === i ? 'on' : ''}" aria-label="Avatar ${i + 1}">${a}</button>`).join('')}</div><button class="btn pri" style="justify-self:start">Save profile</button></form></div>
+    <h2>Achievements</h2><div class="ach">${A.map(a => `<div class="glass ${a.ok ? '' : 'lock'}"><b>${a.ok ? '🏆' : '🔒'} ${a.n}</b><small>${a.d}</small></div>`).join('')}</div>
+    ${rail('Recently visited', LISTS.recent[1](), 0, 'recent')}${rail('Favorite games', LISTS.favs[1](), 0, 'favs')}`;
+  },
+  leaderboard(id) {
+    const names = ['NovaKite', 'Halcyon', 'GreyFox', 'Quill', 'Mono', 'Ripple', 'Vesper', 'Onyx', 'Lattice', 'Ember'], seed = id === 'all' ? 3 : +id + 5;
+    const rows = names.map((n, i) => ({ n, s: 98000 - i * (3100 + seed * 37), d: `2026-0${1 + (i + seed) % 9}-${10 + (i * 3) % 18}`, a: AVATARS[(i + seed) % 6] }));
+    return `<h1>Leaderboards <span class="demo">DEMO</span></h1><p style="color:var(--mut)">Simulated scores. Real leaderboards need a backend.</p><div class="panel glass"><select class="f" id="lbsel" style="width:auto;margin-bottom:12px"><option value="all">Global</option>${GAMES.map(x => `<option value="${x.id}" ${String(x.id) === String(id) ? 'selected' : ''}>${esc(x.t)}</option>`).join('')}</select><div style="overflow:auto"><table><tr><th>Rank</th><th>Player</th><th>Score</th><th>Date</th></tr>${rows.map((r, i) => `<tr><td>#${i + 1}</td><td>${r.a} ${r.n}</td><td>${r.s.toLocaleString()}</td><td>${r.d}</td></tr>`).join('')}</table></div></div>`;
+  },
+  submit: () => `<h1>Submit a game</h1><p style="color:var(--mut);margin:8px 0">Preview mode: entries are saved on this device only and are not published.</p><div class="panel glass"><form id="sform">${[['title', 'Game title'], ['thumb', 'Thumbnail URL'], ['genre', 'Genre'], ['tags', 'Tags (comma separated)'], ['dev', 'Developer name'], ['url', 'Game URL'], ['controls', 'Controls']].map(([k, l]) => `<label>${l}<input name="${k}" ${k === 'title' || k === 'genre' ? 'required' : ''}></label>`).join('')}<label>Description<textarea name="desc" rows="3"></textarea></label><button class="btn pri" style="justify-self:start">Save preview entry</button></form>${S.subs.length ? `<h2>Your preview entries</h2>${S.subs.map(s => `<div class="rev"><b>${esc(s.title)}</b> • ${esc(s.genre)}</div>`).join('')}` : ''}</div>`,
+  page(k) { const P = { about: ['About M4 GAMES', 'M4 GAMES is a premium game library in preparation. No games are playable yet.'], contact: ['Contact', 'Contact options will appear here when the platform launches.'], faq: ['FAQ', 'Are games playable? Not yet. Are stats real? No, all numbers are labelled demo data. Is my data sent anywhere? No, everything stays in your browser.'], privacy: ['Privacy Policy', 'This prototype collects no personal information. Preferences are saved in your browser only.'], terms: ['Terms of Service', 'Placeholder terms for the prototype. Replace with real terms before launch.'], safe: ['Safe Gaming Guidelines', 'Take regular breaks, play with friends you trust and never share personal details with strangers.'] }[k] || ['Page not found', 'That page does not exist.']; return `<h1>${P[0]}</h1><div class="panel glass"><p>${P[1]}</p></div>`; }
+};
+const revs = (id, sort) => { let r = [...(S.reviews[id] || [])]; if (sort === 'top') r.sort((a, b) => b.likes - a.likes); else r.reverse(); return r.length ? r.map(v => `<div class="rev"><b>${esc(v.name)}</b> ${stars(v.stars)}<p>${esc(v.text)}</p><button class="chip" data-like="${id}:${v.t}">♥ ${v.likes}</button></div>`).join('') : '<p style="color:var(--mut);margin-top:12px">No reviews yet. Be the first.</p>'; };
+const avatar = () => `<span class="avatar glass" style="font-size:24px">${AVATARS[S.av]}</span>`;
+function achievements() { return [{ n: 'First Visit', d: 'Open M4 GAMES', ok: 1 }, { n: 'Genre Explorer', d: 'Browse 5 categories', ok: S.cats.length >= 5 }, { n: 'Collector', d: 'Favorite 3 games', ok: S.fav.length >= 3 }, { n: 'Game Enthusiast', d: 'Open 5 games', ok: S.recent.length >= 5 }, { n: 'Platform Explorer', d: 'Visit 5 different pages', ok: S.pages.length >= 5 }]; }
+
+/* ---------- Sidebar ---------- */
+function side() {
+  const L = [['', '⌂', 'Home'], ['list/recent', '↺', 'Recently Played'], ['list/favs', '♥', 'Favorites'], ['list/continue', '▶', 'Continue Playing'], ['list/rec', '★', 'Recommended'], ['leaderboard', '🏆', 'Leaderboards'], ['submit', '＋', 'Submit a Game']];
+  $('#side').innerHTML = `<button class="col" id="collapse"><i>⇔</i><span>Collapse</span></button>${L.map(([h, i, l]) => `<a href="#/${h}" data-h="${h}"><i>${i}</i><span>${l}</span></a>`).join('')}<h5>Categories</h5>${CATS.map(c => `<a href="#/cat/${encodeURIComponent(c)}" data-h="cat/${encodeURIComponent(c)}"><i>•</i><span>${c}</span></a>`).join('')}`;
+}
+
+/* ---------- Router ---------- */
+function route() {
+  closeSide(); const raw = location.hash.slice(2), [path, qs] = raw.split('?'), p = path.split('/').map(decodeURIComponent), q = new URLSearchParams(qs || '');
+  const t = p[0]; if (t === 'random') { location.hash = '#/game/' + (Math.random() * GAMES.length | 0); return; }
+  const key = t || 'home'; if (!S.pages.includes(key)) S.pages.push(key); if (t === 'cat' && !S.cats.includes(p[1])) { S.cats.push(p[1]); toast('Explored ' + p[1]); } store.save();
+  const v = $('#view'); v.innerHTML = '<div class="rail"><div class="skel"></div><div class="skel"></div><div class="skel"></div></div>';
+  setTimeout(() => {
+    v.innerHTML = t === 'game' ? V.game(p[1]) : t === 'list' ? V.list(p[1] in LISTS || p[1] === 'search' ? p[1] : 'trending', q) : t === 'cat' ? V.list('cat:' + p[1], q) : t === 'cats' ? V.cats() : t === 'profile' ? V.profile() : t === 'leaderboard' ? V.leaderboard(p[1] || 'all') : t === 'submit' ? V.submit() : t === 'page' ? V.page(p[1]) : V.home();
+    window.scrollTo(0, 0); $$('[data-h]').forEach(a => a.classList.toggle('on', a.dataset.h === path)); $$('#nav a').forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#/' + path));
+    clearInterval(timer); if (!t) timer = setInterval(() => step(1), 7000); sync();
+  }, 220);
+}
+function step(d) { slide = (slide + d + 4) % 4; const h = $('.hero'); if (h) h.outerHTML = hero(); }
+function sync() { $('#favCount').textContent = S.fav.length; $('#avatarBtn').innerHTML = avatar(); $('#themeBtn').textContent = { dark: '☾', light: '☀', contrast: '◑' }[S.theme]; }
+const closeSide = () => { $('#side').classList.remove('open'); $('#scrim').classList.remove('open'); };
+
+/* ---------- Actions ---------- */
+function open(id) { S.recent = [+id, ...S.recent.filter(x => x !== +id)].slice(0, 12); gain(10); location.hash = '#/game/' + id; }
+function launch(id) { // Games are locked: no playable content exists yet.
+  const x = g(id); modal(`<div class="th"><img alt="" src="${art(x.id, 1280, 720)}"></div><div class="lockic glass">🔒</div><h1 style="font-size:26px">${esc(x.t)}</h1><p style="color:var(--mut)">${x.cat}</p><div class="soon">COMING SOON</div><p style="color:var(--mut);margin:8px 0 16px">M4 GAMES is being built first. Games are still in development, so nothing is playable yet.</p><button class="btn pri" data-close data-lib>Back to Library</button>`);
+}
+function theme() { S.theme = { dark: 'light', light: 'contrast', contrast: 'dark' }[S.theme]; document.documentElement.dataset.theme = S.theme; store.save(); sync(); toast('Theme: ' + S.theme); }
+function suggest() {
+  const q = $('#q').value.trim().toLowerCase(), box = $('#sugg'); $('#qClear').hidden = !q;
+  const items = q ? GAMES.filter(x => [x.t, x.cat, ...x.tags].join(' ').toLowerCase().includes(q)).slice(0, 6).map(x => `<button data-open="${x.id}">${esc(x.t)} <small style="display:inline">${x.cat}</small></button>`) : S.hist.map(h => `<button data-q="${esc(h)}">↺ ${esc(h)}</button>`);
+  box.innerHTML = (q ? '' : S.hist.length ? '<small>Recent searches</small>' : '') + items.join('') || '<small>No matches</small>'; box.hidden = !q && !S.hist.length;
+}
+
+document.addEventListener('click', e => {
+  const t = e.target, c = s => t.closest(s);
+  if (c('[data-fav]')) { e.stopPropagation(); const id = +c('[data-fav]').dataset.fav, i = S.fav.indexOf(id); i < 0 ? (S.fav.push(id), gain(5), toast('Added to favorites')) : (S.fav.splice(i, 1), toast('Removed from favorites')); store.save(); sync(); $$(`[data-fav="${id}"]`).forEach(b => { b.classList.toggle('on', S.fav.includes(id)); if (b.classList.contains('btn')) b.textContent = S.fav.includes(id) ? '♥ Favorited' : '♡ Favorite'; }); if (location.hash.includes('list/favs')) route(); return; }
+  if (c('[data-play]')) return launch(c('[data-play]').dataset.play);
+  if (c('[data-open]')) { $('#sugg').hidden = true; return open(c('[data-open]').dataset.open); }
+  if (c('[data-slide]')) return step(+c('[data-slide]').dataset.slide);
+  if (c('[data-q]')) { $('#q').value = c('[data-q]').dataset.q; return doSearch(); }
+  if (c('[data-lib]')) location.hash = '#/';
+  if (c('[data-close]') || t.id === 'modal') closeModal();
+  if (c('#menuBtn')) { $('#side').classList.add('open'); $('#scrim').classList.add('open'); }
+  if (t.id === 'scrim') closeSide();
+  if (c('#collapse')) $('#side').classList.toggle('mini');
+  if (c('#themeBtn')) theme();
+  if (c('#qClear')) { $('#q').value = ''; suggest(); $('#q').focus(); }
+  if (c('#toTop')) window.scrollTo({ top: 0 });
+  if (c('[data-av]')) { S.av = +c('[data-av]').dataset.av; store.save(); $$('[data-av]').forEach(b => b.classList.toggle('on', +b.dataset.av === S.av)); sync(); }
+  if (c('[data-star]')) { const n = +c('[data-star]').dataset.star; $('#stars').dataset.v = n; $$('#stars button').forEach((b, i) => b.classList.toggle('on', i < n)); }
+  if (c('[data-like]')) { const [id, ts] = c('[data-like]').dataset.like.split(':'), r = S.reviews[id].find(v => v.t == ts); r.likes++; store.save(); $('#revs').innerHTML = revs(id, $('#rsort').value); }
+  if (!c('.search')) $('#sugg').hidden = true;
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeModal(); closeSide(); $('#sugg').hidden = true; } if (e.key === 'Enter' && e.target.matches('.card')) open(e.target.dataset.open); if (e.key === '/' && !e.target.matches('input,textarea')) { e.preventDefault(); $('#q').focus(); } });
+document.addEventListener('change', e => {
+  if (e.target.id === 'sort') { const u = new URLSearchParams(location.hash.split('?')[1] || ''); u.set('sort', e.target.value); location.hash = location.hash.split('?')[0] + '?' + u; }
+  if (e.target.id === 'rsort') $('#revs').innerHTML = revs($('#rform').dataset.id, e.target.value);
+  if (e.target.id === 'lbsel') location.hash = '#/leaderboard/' + e.target.value;
+  if (e.target.id === 'lang') { S.lang = e.target.value; store.save(); toast('Language saved: ' + S.lang + ' (translations coming soon)'); }
+});
+document.addEventListener('submit', e => {
+  e.preventDefault(); const f = e.target;
+  if (f.id === 'rform') { const id = f.dataset.id, text = $('#rtext').value.trim(), n = +($('#stars').dataset.v || 0); if (!n) return toast('Pick a star rating first'); if (BAD.test(text) || SPAM.test(text)) return toast('Review blocked: please keep it friendly and link-free'); (S.reviews[id] = S.reviews[id] || []).push({ name: S.name, stars: n, text, likes: 0, t: Date.now() }); gain(15); store.save(); f.reset(); $('#revs').innerHTML = revs(id, $('#rsort').value); toast('Review saved on this device'); }
+  if (f.id === 'pform') { S.name = $('#pname').value.trim() || 'Player'; store.save(); toast('Profile saved'); route(); }
+  if (f.id === 'sform') { S.subs.push(Object.fromEntries(new FormData(f))); gain(20); store.save(); toast('Saved as a preview entry. Not published.'); route(); }
+});
+function doSearch() { const q = $('#q').value.trim(); if (!q) return; S.hist = [q, ...S.hist.filter(h => h !== q)].slice(0, 6); store.save(); $('#sugg').hidden = true; location.hash = '#/list/search?q=' + encodeURIComponent(q); }
+$('#q').addEventListener('input', suggest); $('#q').addEventListener('focus', suggest);
+$('#q').addEventListener('keydown', e => { if (e.key === 'Enter') doSearch(); });
+
+/* ---------- Init ---------- */
+document.documentElement.dataset.theme = S.theme; $('#lang').value = S.lang; side(); gain(0);
+window.addEventListener('hashchange', route); route();
+window.addEventListener('load', () => setTimeout(() => $('#loader').classList.add('off'), 600));
